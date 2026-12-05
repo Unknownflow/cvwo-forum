@@ -17,11 +17,13 @@ type AuthRepository interface {
 	SaveUser(user models.User) (models.UserResponse, error)
 	GetPassword(userReq models.UserRequest) string
 	GetUserID(username string) int
+	GetUserRole(username string) string
 	SaveRefreshToken(userID int, token string, expiresAt time.Time) error
 	GetRefreshToken(userID int) (*models.RefreshToken, error)
 	RevokeRefreshToken(tokenString string) error
 	RevokeAllUserTokens(userID int) error
 	DeleteExpiredTokens() error
+	RotateRefreshToken(userID int, oldToken, newToken string, expiresAt time.Time) error
 }
 
 type authRepository struct {
@@ -65,7 +67,7 @@ func (r *authRepository) SaveUser(user models.User) (models.UserResponse, error)
 	user.Role = os.Getenv("DB_DEFAULT_ROLE")
 	query := `INSERT INTO users (username, password, role)
 			  VALUES ($1, $2, $3)
-			  RETURNING id, username`
+			  RETURNING id, username, role`
 
 	tx := r.db.MustBegin()
 	err := tx.QueryRowx(query, user.Username, user.Password, user.Role).StructScan(&userResp)
@@ -134,7 +136,38 @@ func (r *authRepository) RevokeAllUserTokens(userID int) error {
 }
 
 func (r *authRepository) DeleteExpiredTokens() error {
-	query := `DELETE FROM refresh_tokens WHERE expires_at >= NOW() OR is_revoked = true`
+	query := `DELETE FROM refresh_tokens WHERE expires_at <= NOW() OR is_revoked = true`
 	_, err := r.db.Exec(query)
 	return err
+}
+
+func (r *authRepository) GetUserRole(username string) string {
+	var role string
+	_ = r.db.Get(&role, "SELECT role FROM users WHERE username = $1", username)
+	return role
+}
+
+// The conditional row update serializes competing uses of the same credential.
+// Its revocation and replacement commit together so a failed replacement is retryable.
+func (r *authRepository) RotateRefreshToken(userID int, oldToken, newToken string, expiresAt time.Time) error {
+	tx, err := r.db.Beginx()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	result, err := tx.Exec("UPDATE refresh_tokens SET is_revoked = TRUE WHERE token = $1 AND user_id = $2 AND is_revoked = FALSE AND expires_at > NOW()", oldToken, userID)
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return errors.New("refresh credential is invalid or consumed")
+	}
+	if _, err = tx.Exec("INSERT INTO refresh_tokens (user_id, token, expires_at) VALUES ($1,$2,$3)", userID, newToken, expiresAt); err != nil {
+		return err
+	}
+	return tx.Commit()
 }

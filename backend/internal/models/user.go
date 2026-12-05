@@ -14,6 +14,7 @@ type UserRequest struct {
 }
 
 type UserResponse struct {
+	Role     string `db:"role" json:"-"`
 	ID       int    `json:"id"`
 	Username string `json:"username"`
 }

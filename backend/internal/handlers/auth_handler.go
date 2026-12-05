@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/cvwo_assignment/backend/internal/models"
@@ -61,6 +62,7 @@ func (h *AuthHandler) HandleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	user.Username = strings.TrimSpace(user.Username)
 	// call handler to verify login info
 	success, response := h.Service.VerifyUser(user)
 
@@ -75,7 +77,7 @@ func (h *AuthHandler) HandleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tokenPair, err := token.GenerateTokenPair(response.ID, user.Username, user.Role)
+	tokenPair, err := token.GenerateTokenPair(response.ID, response.Username, response.Role)
 	if err != nil {
 		RespondError(w, http.StatusInternalServerError, "failed to generate tokens")
 		return
@@ -104,6 +106,7 @@ func (h *AuthHandler) HandleSignUp(w http.ResponseWriter, req *http.Request) {
 	}
 	defer req.Body.Close()
 
+	user.Username = strings.TrimSpace(user.Username)
 	// call handler to create new user
 	resp, err := h.Service.CreateUser(user)
 
@@ -112,7 +115,7 @@ func (h *AuthHandler) HandleSignUp(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	tokenPair, err := token.GenerateTokenPair(resp.ID, resp.Username, user.Role)
+	tokenPair, err := token.GenerateTokenPair(resp.ID, resp.Username, resp.Role)
 	if err != nil {
 		RespondError(w, http.StatusInternalServerError, "failed to generate tokens")
 		return
