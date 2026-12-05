@@ -108,29 +108,17 @@ func (h *AuthHandler) HandleSignUp(w http.ResponseWriter, req *http.Request) {
 
 	user.Username = strings.TrimSpace(user.Username)
 	// call handler to create new user
-	resp, err := h.Service.CreateUser(user)
+	resp, tokenPair, err := h.Service.CreateUser(user)
 
 	if err != nil {
 		RespondError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
-	tokenPair, err := token.GenerateTokenPair(resp.ID, resp.Username, resp.Role)
-	if err != nil {
-		RespondError(w, http.StatusInternalServerError, "failed to generate tokens")
-		return
-	}
-
-	err = h.Service.GenerateRefreshExpiry(user.Username, tokenPair.RefreshToken)
-	if err != nil {
-		RespondError(w, http.StatusInternalServerError, "failed to save refresh token")
-		return
-	}
-
 	SetTokenCookies(w, tokenPair.AccessToken, tokenPair.RefreshToken)
 	RespondJSON(w, http.StatusCreated, map[string]interface{}{
 		"message": "signup successful",
-		"user":    user.Username,
+		"user":    resp.Username,
 	})
 }
 

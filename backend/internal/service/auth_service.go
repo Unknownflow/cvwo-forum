@@ -15,7 +15,7 @@ import (
 )
 
 type AuthService interface {
-	CreateUser(userReq models.UserRequest) (models.UserResponse, error)
+	CreateUser(userReq models.UserRequest) (models.UserResponse, *token.TokenPair, error)
 	VerifyUser(userReq models.UserRequest) (bool, models.UserResponse)
 	GenerateRefreshExpiry(username string, refreshToken string) error
 	RefreshSession(oldRefreshToken string) (*token.TokenPair, error)
@@ -34,44 +34,44 @@ func NewAuthService(repo repository.AuthRepository) AuthService {
 	return &authService{repo: repo}
 }
 
-func (s *authService) CreateUser(userReq models.UserRequest) (models.UserResponse, error) {
+func (s *authService) CreateUser(userReq models.UserRequest) (models.UserResponse, *token.TokenPair, error) {
 	// Validate user input
 	_, err := s.repo.ValidateUser(userReq)
 	if err != nil {
-		return models.UserResponse{}, err
+		return models.UserResponse{}, nil, err
 	}
 
 	// check that the length of the password is more than min length
 	if utf8.RuneCountInString(userReq.Password) < MIN_LENGTH {
-		return models.UserResponse{}, fmt.Errorf("password length is less than %d", MIN_LENGTH)
+		return models.UserResponse{}, nil, fmt.Errorf("password length is less than %d", MIN_LENGTH)
 	}
 
 	// check that the length of the password is less than max length
 	if utf8.RuneCountInString(userReq.Password) > MAX_LENGTH {
-		return models.UserResponse{}, fmt.Errorf("password length is more than %d", MAX_LENGTH)
+		return models.UserResponse{}, nil, fmt.Errorf("password length is more than %d", MAX_LENGTH)
 	}
 
 	// check that the password is alphanumeric
 	if !isAlphanumeric(userReq.Password) {
-		return models.UserResponse{}, fmt.Errorf("password should have upper and lower case letters and numbers")
+		return models.UserResponse{}, nil, fmt.Errorf("password should have upper and lower case letters and numbers")
 	}
 
 	hashedPassword, err := hashPassword(userReq.Password)
 	if err != nil {
-		return models.UserResponse{}, err
+		return models.UserResponse{}, nil, err
 	}
 	newUser := models.User{
 		Username: strings.TrimSpace(userReq.Username),
 		Password: hashedPassword,
 	}
 
-	resp, err := s.repo.SaveUser(newUser)
+	resp, pair, err := s.repo.SaveUser(newUser)
 
 	if err != nil {
-		return models.UserResponse{}, err
+		return models.UserResponse{}, nil, err
 	}
 
-	return resp, nil
+	return resp, pair, nil
 }
 
 func (s *authService) VerifyUser(userReq models.UserRequest) (bool, models.UserResponse) {
