@@ -1,1 +1,6 @@
 .env
+
+# Local agent tooling, generated design artifacts, and editor preferences
+/.gemini/
+/.impeccable/
+/.vscode/
