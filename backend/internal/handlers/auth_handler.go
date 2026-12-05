@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"net/http"
 	"os"
 	"strconv"
@@ -54,7 +53,7 @@ func SetTokenCookies(w http.ResponseWriter, accessToken, refreshToken string) {
 
 func (h *AuthHandler) HandleLogin(w http.ResponseWriter, r *http.Request) {
 	var user models.UserRequest
-	err := json.NewDecoder(r.Body).Decode(&user)
+	err := decodeJSON(r, &user)
 	defer r.Body.Close()
 
 	if err != nil {
@@ -99,7 +98,7 @@ func (h *AuthHandler) HandleLogin(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) HandleSignUp(w http.ResponseWriter, req *http.Request) {
 	var user models.UserRequest
 	// decode req body
-	err := json.NewDecoder(req.Body).Decode(&user)
+	err := decodeJSON(req, &user)
 	if err != nil {
 		RespondError(w, http.StatusBadRequest, "invalid request body")
 		return

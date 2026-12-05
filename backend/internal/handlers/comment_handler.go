@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -35,7 +34,7 @@ func (h *CommentHandler) ReadComment(w http.ResponseWriter, r *http.Request) {
 
 func (h *CommentHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 	var newComment models.CommentRequest
-	err := json.NewDecoder(r.Body).Decode(&newComment)
+	err := decodeJSON(r, &newComment)
 	defer r.Body.Close()
 
 	if err != nil {
@@ -59,7 +58,7 @@ func (h *CommentHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 
 func (h *CommentHandler) UpdateComment(w http.ResponseWriter, r *http.Request) {
 	var newComment models.CommentRequest
-	err := json.NewDecoder(r.Body).Decode(&newComment)
+	err := decodeJSON(r, &newComment)
 	defer r.Body.Close()
 
 	if err != nil {

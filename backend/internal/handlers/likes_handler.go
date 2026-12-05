@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -124,7 +123,7 @@ func (h *LikesHandler) CreatePostLike(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var newPost models.PostLikesRequest
-	err := json.NewDecoder(r.Body).Decode(&newPost)
+	err := decodeJSON(r, &newPost)
 	defer r.Body.Close()
 
 	if err != nil {
@@ -148,7 +147,7 @@ func (h *LikesHandler) CreateCommentLike(w http.ResponseWriter, r *http.Request)
 	}
 
 	var newComment models.CommentLikesRequest
-	err := json.NewDecoder(r.Body).Decode(&newComment)
+	err := decodeJSON(r, &newComment)
 	defer r.Body.Close()
 
 	if err != nil {

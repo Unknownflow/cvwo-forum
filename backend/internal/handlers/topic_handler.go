@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -89,7 +88,7 @@ func (h *TopicHandler) ReadTopicPosts(w http.ResponseWriter, r *http.Request) {
 func (h *TopicHandler) CreateTopic(w http.ResponseWriter, r *http.Request) {
 	var newTopicReq models.TopicRequest
 
-	err := json.NewDecoder(r.Body).Decode(&newTopicReq)
+	err := decodeJSON(r, &newTopicReq)
 	defer r.Body.Close()
 
 	if err != nil {
@@ -113,7 +112,7 @@ func (h *TopicHandler) CreateTopic(w http.ResponseWriter, r *http.Request) {
 
 func (h *TopicHandler) UpdateTopic(w http.ResponseWriter, r *http.Request) {
 	var newTopic models.TopicRequest
-	err := json.NewDecoder(r.Body).Decode(&newTopic)
+	err := decodeJSON(r, &newTopic)
 	defer r.Body.Close()
 
 	if err != nil {
