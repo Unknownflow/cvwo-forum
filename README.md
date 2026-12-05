@@ -143,7 +143,7 @@ git clone https://github.com/Unknownflow/cvwo_assignment.git
 
 1. Open your terminal and navigate to the directory containing your cloned project
 
-2. Create an .env file with all the environment variables listed below.
+2. Copy the [environment example files](#setting-up-of-environment-variables) to their respective `.env` files and update the values for your setup.
 
 3. Run the following docker command to build the docker containers with all of its images.
 
@@ -169,7 +169,7 @@ git clone https://github.com/Unknownflow/cvwo_assignment.git
 
 1. Set up your local PostgresSQL Database
 
-2. Create an .env file with all the environment variables listed below.
+2. Copy the [environment example files](#setting-up-of-environment-variables) to their respective `.env` files and update the values for your setup. Set `DB_HOST=localhost` in the root `.env` file.
 
 3. Navigate to the directory containing the backend code.
 
@@ -209,20 +209,8 @@ yarn start
 
 ### Root directory
 
-```text
-DB_HOST=postgres                # postgres for docker, localhost for localhost
-DB_USER=user                    # change username
-DB_PASSWORD=password            # change password
-DB_NAME=database                # change database name
-DB_PORT=5432
-DB_DEFAULT_ROLE=user
-JWT_ACCESS_TOKEN_SECRET=secret  # change the secret
-JWT_REFRESH_TOKEN_SECRET=secret # change the secret
-IS_PRODUCTION=false             # set to true for production
-```
+Copy [`.env.example`](.env.example) to `.env` in the repository root and update the values for your setup.
 
 ### Frontend directory
 
-```text
-REACT_APP_API_BASE_URL=http://localhost:8000 # change for production
-```
+Copy [`frontend/.env.example`](frontend/.env.example) to `frontend/.env` and update the API base URL for your setup.
