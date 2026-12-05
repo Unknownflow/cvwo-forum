@@ -1,5 +1,5 @@
 # pull the base image
-FROM node:lts-alpine
+FROM node:22-alpine
 
 # set the working direction
 WORKDIR /app

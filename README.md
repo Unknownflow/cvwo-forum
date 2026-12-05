@@ -203,26 +203,26 @@ yarn install
 yarn start
 ```
 
- 1. Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
+1. Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
 
 ## Setting up of environment variables
 
 ### Root directory
 
 ```text
-DB_HOST=postgres                // postgres for docker, localhost for localhost
-DB_USER=user                    // change username
-DB_PASSWORD=password            // change password
-DB_NAME=database                // change database name
+DB_HOST=postgres                # postgres for docker, localhost for localhost
+DB_USER=user                    # change username
+DB_PASSWORD=password            # change password
+DB_NAME=database                # change database name
 DB_PORT=5432
 DB_DEFAULT_ROLE=user
-JWT_ACCESS_TOKEN_SECRET=secret  // change the secret
-JWT_REFRESH_TOKEN_SECRET=secret // change the secret
-IS_PRODUCTION=false             // set to true for production
+JWT_ACCESS_TOKEN_SECRET=secret  # change the secret
+JWT_REFRESH_TOKEN_SECRET=secret # change the secret
+IS_PRODUCTION=false             # set to true for production
 ```
 
 ### Frontend directory
 
 ```text
-REACT_APP_API_BASE_URL=http://localhost:8000 // change for production
+REACT_APP_API_BASE_URL=http://localhost:8000 # change for production
 ```
