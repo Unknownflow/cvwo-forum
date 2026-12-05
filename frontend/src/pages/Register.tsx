@@ -6,13 +6,12 @@ import { Link as RouterLink } from "react-router-dom";
 
 const Register: React.FC = () => {
     const createUserMutation = useCreateUser();
-
     return (
-        <Container maxWidth="xs">
-            <Paper elevation={12} sx={{ marginTop: 8, padding: 2 }}>
+        <Container maxWidth="xs" disableGutters>
+            <Paper className="auth-panel">
                 <AuthForm mutation={createUserMutation} label="sign up" />
-                <Box>
-                    <Link component={RouterLink} to="/" underline="hover">
+                <Box sx={{ textAlign: "center", mt: 3 }}>
+                    <Link variant="body2" component={RouterLink} to="/" underline="hover">
                         Back to Home
                     </Link>
                 </Box>

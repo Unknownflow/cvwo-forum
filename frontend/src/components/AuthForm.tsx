@@ -5,7 +5,7 @@ import { useUser } from "../context/userContext";
 import React, { FormEvent, useState } from "react";
 import { Box, Button, CircularProgress, Snackbar, TextField, Typography } from "@mui/material";
 import { useNavigate } from "react-router-dom";
-import { UseMutationResult } from "@tanstack/react-query";
+import type { UseMutationResult } from "@tanstack/react-query";
 
 type Props = {
     mutation: UseMutationResult<unknown, Error, User, unknown>;
@@ -69,40 +69,44 @@ const AuthForm: React.FC<Props> = ({ mutation, label }) => {
 
     return (
         <>
-            <Typography variant="h5" sx={{ mb: 2, display: "flex", justifyContent: "center", alignItems: "center" }}>
+            <Typography variant="h1" sx={{ mb: 4 }}>
                 {capitalizeFirstLetter(label)}
             </Typography>
-            <Box
-                component="form"
-                onSubmit={handleSubmit}
-                sx={{ display: "flex", flexDirection: "column", gap: 2, mb: 1 }}
-            >
+            <Box component="form" onSubmit={handleSubmit} sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
                 <TextField
                     value={username}
+                    autoComplete="username"
+                    fullWidth
                     label="Username"
                     placeholder="Enter username"
                     required
                     disabled={isLoading}
-                    aria-label="Enter username"
                     onChange={(event) => setUsername(event.target.value)}
                 />
                 <TextField
                     value={password}
+                    autoComplete={label === "sign up" ? "new-password" : "current-password"}
+                    helperText={
+                        label === "sign up"
+                            ? "8–64 characters, including an uppercase letter, a lowercase letter and a number."
+                            : undefined
+                    }
+                    fullWidth
                     label="Password"
                     placeholder="Enter password"
                     required
                     disabled={isLoading}
-                    aria-label="Enter password"
                     type="password"
                     onChange={(event) => setPassword(event.target.value)}
                 />
                 <Button
                     type="submit"
                     variant="contained"
+                    color="secondary"
                     disabled={isLoading}
-                    startIcon={isLoading && <CircularProgress size={16} color="inherit" />}
+                    startIcon={isLoading ? <CircularProgress size={16} color="inherit" /> : undefined}
                 >
-                    {mutation.isPending ? "Loading..." : label}
+                    {mutation.isPending ? "Loading..." : capitalizeFirstLetter(label)}
                 </Button>
             </Box>
             <Snackbar

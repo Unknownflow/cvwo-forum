@@ -1,11 +1,11 @@
 import { readPostLikes } from "../api/postLikes";
 import { useUser } from "../context/userContext";
 import { useCreatePostLike, useDeletePostLike } from "../hooks/postLikes";
-import { Box, IconButton } from "@mui/material";
+import { Box, Button, IconButton } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import ThumbUpIcon from "@mui/icons-material/ThumbUp";
-import ThumbDownIcon from "@mui/icons-material/ThumbDown";
+import ThumbUpIcon from "@mui/icons-material/ArrowUpward";
+import ThumbDownIcon from "@mui/icons-material/ArrowDownward";
 
 type LikeType = -1 | 0 | 1;
 
@@ -34,8 +34,7 @@ const PostLikeAction: React.FC<Props> = ({ postID, topicID, likesCount }) => {
         }
     }, [postLikesData]);
 
-    const likeColor = likeStatus === 1 ? "primary" : "default";
-    const dislikeColor = likeStatus === -1 ? "primary" : "default";
+    const dislikeColor = likeStatus === -1 ? "secondary" : "primary";
 
     const handleLikeUpdate = () => {
         if (likeStatus === 1) {
@@ -68,13 +67,26 @@ const PostLikeAction: React.FC<Props> = ({ postID, topicID, likesCount }) => {
     };
 
     return (
-        <Box display="flex" alignItems="center" gap={1}>
-            <IconButton onClick={handleLikeUpdate} color={likeColor}>
-                <ThumbUpIcon />
-            </IconButton>
-            {likesCount}
-            <IconButton onClick={handleDislikeUpdate} color={dislikeColor}>
-                <ThumbDownIcon />
+        <Box className="vote-controls">
+            <Button
+                variant="outlined"
+                startIcon={<ThumbUpIcon fontSize="small" />}
+                onClick={handleLikeUpdate}
+                color="secondary"
+                aria-label="Like post"
+                aria-pressed={likeStatus === 1}
+                disabled={createPostLikeMutation.isPending || deletePostLikeMutation.isPending}
+            >
+                {likesCount}
+            </Button>
+            <IconButton
+                onClick={handleDislikeUpdate}
+                color={dislikeColor}
+                aria-label="Dislike post"
+                aria-pressed={likeStatus === -1}
+                disabled={createPostLikeMutation.isPending || deletePostLikeMutation.isPending}
+            >
+                <ThumbDownIcon fontSize="small" />
             </IconButton>
         </Box>
     );

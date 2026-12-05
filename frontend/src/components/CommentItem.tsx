@@ -8,8 +8,8 @@ import useSnackBar from "../hooks/useSnackBar";
 import { useUser } from "../context/userContext";
 import { formatDateTime } from "../utils/utils";
 import React, { useState } from "react";
-import { Box, Card, CardActions, CardContent, Snackbar, TextField, Typography } from "@mui/material";
-import { useNavigate } from "react-router-dom";
+import { Box, Card, CardActions, CardContent, Link, Snackbar, TextField, Typography } from "@mui/material";
+import { Link as RouterLink } from "react-router-dom";
 
 type Props = {
     comment: Comment;
@@ -21,7 +21,6 @@ const CommentItem: React.FC<Props> = ({ comment }) => {
     const { snackBar, showSnackBar, handleSnackBarClose } = useSnackBar();
     const updateCommentMutation = useUpdateComment(comment.postID);
     const deleteCommentMutation = useDeleteComment(comment.postID);
-    const navigate = useNavigate();
     const { user } = useUser();
     const isEditable = comment.author == user;
 
@@ -74,7 +73,7 @@ const CommentItem: React.FC<Props> = ({ comment }) => {
     }
 
     return (
-        <Card key={comment.id} sx={{ width: "100%", maxWidth: 800, borderRadius: 2 }}>
+        <Card component="article" sx={{ width: "100%" }}>
             <Box
                 sx={{
                     display: "flex",
@@ -92,52 +91,46 @@ const CommentItem: React.FC<Props> = ({ comment }) => {
                                 required
                                 label="Body"
                                 disabled={isLoading}
-                                aria-label="Comment body"
                                 multiline
                                 rows={4}
                                 onChange={(event) => setEditedComment({ ...editedComment, body: event.target.value })}
                             />
                         </Box>
                     ) : (
-                        <Box sx={{ textAlign: "left", wordBreak: "break-all" }}>
-                            <Box sx={{ display: "flex", alignItems: "center" }}>
-                                <Typography
-                                    variant="h6"
-                                    color="textPrimary"
-                                    component="p"
-                                    fontWeight="bold"
-                                    onMouseDown={(event) => event.stopPropagation()}
-                                    onTouchStart={(event) => event.stopPropagation()}
-                                    onClick={(event) => {
-                                        event.stopPropagation();
-                                        event.preventDefault();
-                                        navigate("/users/" + comment.author);
-                                    }}
-                                    sx={{ "&:hover": { textDecoration: "underline", cursor: "pointer" } }}
+                        <Box sx={{ textAlign: "left", overflowWrap: "anywhere" }}>
+                            <Box
+                                sx={{ display: "flex", alignItems: "baseline", flexWrap: "wrap", columnGap: 1, mb: 1 }}
+                            >
+                                <Link
+                                    component={RouterLink}
+                                    to={"/users/" + comment.author}
+                                    underline="hover"
+                                    fontWeight={600}
                                 >
                                     {comment.author}
-                                </Typography>
-                                <Typography variant="body1" color="text.secondary" component="p">
-                                    &nbsp;· {formatDateTime(comment.createdAt)}
+                                </Link>
+                                <Typography
+                                    variant="body2"
+                                    color="text.secondary"
+                                    component="time"
+                                    dateTime={comment.createdAt}
+                                >
+                                    {formatDateTime(comment.createdAt)}
                                 </Typography>
                             </Box>
-                            <Typography variant="body1" color="textPrimary" component="p">
+                            <Typography
+                                variant="body1"
+                                color="text.primary"
+                                component="p"
+                                sx={{ whiteSpace: "pre-wrap", maxWidth: "75ch" }}
+                            >
                                 {comment.body}
                             </Typography>
                         </Box>
                     )}
                 </CardContent>
 
-                <Box
-                    sx={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        width: "100%",
-                        px: 2,
-                        py: 1,
-                    }}
-                >
+                <Box className="discussion-footer">
                     <CommentLikeAction commentID={comment.id} postID={comment.postID} likesCount={comment.likesCount} />
                     {isEditable && (
                         <CardActions sx={{ flexShrink: 0, py: 0 }}>

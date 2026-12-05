@@ -6,7 +6,17 @@ import useSnackBar from "../hooks/useSnackBar";
 import { useDeleteTopic, useUpdateTopic } from "../hooks/topics";
 import { useUser } from "../context/userContext";
 import React, { useState } from "react";
-import { Box, Card, CardActionArea, CardActions, CardContent, Snackbar, TextField, Typography } from "@mui/material";
+import {
+    Box,
+    Button,
+    Card,
+    CardActionArea,
+    CardActions,
+    CardContent,
+    Snackbar,
+    TextField,
+    Typography,
+} from "@mui/material";
 import { useNavigate } from "react-router-dom";
 import ArticleIcon from "@mui/icons-material/Article";
 
@@ -30,17 +40,17 @@ const TopicItem: React.FC<Props> = ({ topic, editable }) => {
     };
 
     const handleConfirmEdit = () => {
-        if (newTitle == "") {
+        if (!newTitle.trim()) {
             showSnackBar("Title must not be empty!");
             return;
         }
-        setIsEditing(false);
         const newTopic: Topic = {
             ...topic,
-            title: newTitle,
+            title: newTitle.trim(),
         };
         updateTopicMutation.mutate(newTopic, {
             onSuccess: () => {
+                setIsEditing(false);
                 showSnackBar("Successfully updated topic!");
             },
             onError: () => {
@@ -76,17 +86,17 @@ const TopicItem: React.FC<Props> = ({ topic, editable }) => {
     }
 
     return (
-        <Card key={topic.id} sx={{ width: "100%", maxWidth: 800, borderRadius: 2 }}>
+        <Card component="article" sx={{ width: "100%" }}>
             <Box sx={{ display: "flex", width: "100%", flexDirection: "column" }}>
                 {isEditing ? (
                     <CardContent sx={{ flex: 1 }}>
                         <TextField
+                            autoFocus
                             value={newTitle}
                             required
                             fullWidth
                             label="Title"
                             disabled={isLoading}
-                            aria-label="Title"
                             onChange={(event) => setNewTitle(event.target.value)}
                         />
                     </CardContent>
@@ -99,30 +109,26 @@ const TopicItem: React.FC<Props> = ({ topic, editable }) => {
                             display: "flex",
                             justifyContent: "left",
                             textAlign: "left",
-                            wordBreak: "break-all",
+                            overflowWrap: "anywhere",
                         }}
                     >
                         <CardContent sx={{ minWidth: 0 }}>
-                            <Typography variant="body1" color="textPrimary" component="p">
+                            <Typography variant="h6" color="text.primary" component="h2">
                                 {topic.title}
                             </Typography>
                         </CardContent>
                     </CardActionArea>
                 )}
-                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", px: 2, py: 1 }}>
-                    <Box
+                <Box className="discussion-footer">
+                    <Button
+                        size="small"
+                        startIcon={<ArticleIcon fontSize="small" />}
+                        aria-label={`${topic.postsCount} posts in ${topic.title}`}
                         onClick={handleNavigate}
-                        sx={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 1,
-                            padding: 1,
-                            "&:hover": { bgcolor: "background.default", cursor: "pointer" },
-                        }}
+                        sx={{ color: "text.secondary", fontVariantNumeric: "tabular-nums" }}
                     >
-                        <ArticleIcon />
-                        {topic.postsCount}
-                    </Box>
+                        {topic.postsCount} {topic.postsCount === 1 ? "post" : "posts"}
+                    </Button>
                     {isEditable && (
                         <CardActions sx={{ flexShrink: 0, py: 0 }}>
                             {isEditing ? (

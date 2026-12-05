@@ -8,7 +8,7 @@ type Props = {
 const ErrorDisplay: React.FC<Props> = ({ type }) => {
     return (
         <Alert severity="error" sx={{ mb: 2 }}>
-            Error loading {type}.
+            Error loading {type}. Try reloading the page.
         </Alert>
     );
 };

@@ -1,6 +1,5 @@
 import {
     CircularProgress,
-    IconButton,
     Button,
     Dialog,
     DialogActions,
@@ -8,9 +7,7 @@ import {
     DialogContentText,
     DialogTitle,
 } from "@mui/material";
-import React, { useState } from "react";
-import EditIcon from "@mui/icons-material/Edit";
-import DeleteIcon from "@mui/icons-material/Delete";
+import React, { useId, useState } from "react";
 
 type Props = {
     handleStartEdit: () => void;
@@ -24,6 +21,7 @@ const ViewModeAction: React.FC<Props> = ({ handleStartEdit, handleDelete, isLoad
     const editLabel = `Edit ${type}`;
     const deleteLabel = `Delete ${type}`;
     const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false);
+    const titleId = useId();
 
     const handleDialogClose = () => setIsDialogOpen(false);
     const handleDialogOpen = () => setIsDialogOpen(true);
@@ -35,23 +33,35 @@ const ViewModeAction: React.FC<Props> = ({ handleStartEdit, handleDelete, isLoad
 
     return (
         <>
-            <IconButton size="small" onClick={handleStartEdit} disabled={isLoading} aria-label={editLabel}>
-                <EditIcon />
-            </IconButton>
-            <IconButton size="small" onClick={handleDialogOpen} disabled={isLoading} aria-label={deleteLabel}>
-                {isPending ? <CircularProgress size={20} /> : <DeleteIcon />}
-            </IconButton>
+            <Button
+                size="small"
+                color="secondary"
+                onClick={handleStartEdit}
+                disabled={isLoading}
+                aria-label={editLabel}
+            >
+                Edit
+            </Button>
+            <Button
+                size="small"
+                color="secondary"
+                onClick={handleDialogOpen}
+                disabled={isLoading}
+                aria-label={deleteLabel}
+            >
+                {isPending ? <CircularProgress size={20} color="inherit" /> : "Delete"}
+            </Button>
 
-            <Dialog open={isDialogOpen} onClose={handleDialogClose} sx={{ padding: 2 }}>
-                <DialogTitle>Confirm delete</DialogTitle>
+            <Dialog open={isDialogOpen} onClose={handleDialogClose} aria-labelledby={titleId}>
+                <DialogTitle id={titleId}>Confirm delete</DialogTitle>
                 <DialogContent>
                     <DialogContentText>Are you sure you want to delete this {type}?</DialogContentText>
                 </DialogContent>
                 <DialogActions>
-                    <Button onClick={handleDialogClose} variant="outlined">
+                    <Button onClick={handleDialogClose} variant="outlined" autoFocus>
                         Cancel
                     </Button>
-                    <Button onClick={handleConfirmDelete} variant="contained" color="error" autoFocus>
+                    <Button onClick={handleConfirmDelete} variant="contained" color="error">
                         Delete
                     </Button>
                 </DialogActions>

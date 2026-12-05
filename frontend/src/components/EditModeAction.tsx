@@ -12,18 +12,16 @@ const EditModeAction: React.FC<Props> = ({ handleConfirmEdit, handleCancelEdit, 
         <>
             <Button
                 variant="contained"
-                color="success"
                 size="small"
                 onClick={handleConfirmEdit}
                 disabled={isLoading}
-                startIcon={isLoading && <CircularProgress size={16} />}
+                startIcon={isLoading ? <CircularProgress size={16} color="inherit" /> : undefined}
                 aria-label="Confirm edit"
             >
                 Confirm
             </Button>
             <Button
                 variant="outlined"
-                color="error"
                 size="small"
                 onClick={handleCancelEdit}
                 disabled={isLoading}

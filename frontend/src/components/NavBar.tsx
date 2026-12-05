@@ -1,86 +1,60 @@
 import { useUser } from "../context/userContext";
 import { useLogoutUser } from "../hooks/users";
 import React from "react";
-import { AppBar, Box, Button, Toolbar } from "@mui/material";
-import { useNavigate } from "react-router-dom";
-import { HomeFilled } from "@mui/icons-material";
-import TopicIcon from "@mui/icons-material/Topic";
-import LoginIcon from "@mui/icons-material/Login";
-import LogoutIcon from "@mui/icons-material/Logout";
-import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
-import AccountCircleIcon from "@mui/icons-material/AccountCircle";
+import { Box, Button } from "@mui/material";
+import { Link as RouterLink, useLocation } from "react-router-dom";
 
 const NavBar: React.FC = () => {
     const { user, logout } = useUser();
     const logoutMutation = useLogoutUser();
-    const navigate = useNavigate();
-
-    const handleHome = () => {
-        navigate("/");
-    };
-
-    const handleTopics = () => {
-        navigate("/topics");
-    };
-
-    const handleLogin = () => {
-        navigate("/login");
-    };
-
-    const handleLikes = () => {
-        navigate("/likes");
-    };
-
-    const handleProfile = () => {
-        navigate("/users/" + user);
-    };
-
-    const handleLogout = () => {
-        logoutMutation.mutate();
-        logout();
-    };
-
+    const { pathname } = useLocation();
+    const links = [
+        { label: "Home", to: user ? "/topics" : "/", active: pathname === "/" },
+        { label: "Topics", to: "/topics", active: pathname.startsWith("/topics") },
+        { label: "Likes", to: "/likes", active: pathname === "/likes" },
+        ...(user ? [{ label: "Profile", to: "/users/" + user, active: pathname === "/users/" + user }] : []),
+    ];
     return (
-        <Box sx={{ flexGrow: 1 }}>
-            <AppBar position="static">
-                <Toolbar>
-                    <Box sx={{ flexGrow: 1, display: "flex", justifyContent: "align-left", gap: 2 }}>
-                        <Button color="inherit" onClick={user == "" ? handleHome : handleTopics}>
-                            <HomeFilled />
-                            &nbsp;Home
-                        </Button>
-                        <Button color="inherit" onClick={handleTopics}>
-                            <TopicIcon />
-                            &nbsp;Topics
-                        </Button>
-                        <Button color="inherit" onClick={handleLikes}>
-                            <FavoriteBorderIcon />
-                            &nbsp;Likes
-                        </Button>
-                    </Box>
-                    <Box sx={{ display: "flex", gap: 2 }}>
-                        {user != "" && (
-                            <Button color="inherit" onClick={handleProfile}>
-                                <AccountCircleIcon />
-                                &nbsp;Profile
-                            </Button>
-                        )}
-                        <Button color="inherit" onClick={() => (user ? handleLogout() : handleLogin())}>
-                            {user == "" ? (
-                                <>
-                                    <LoginIcon />
-                                    &nbsp;Log in
-                                </>
-                            ) : (
-                                <>
-                                    <LogoutIcon />
-                                    &nbsp;Log out
-                                </>
-                            )}
-                        </Button>
-                    </Box>
-                </Toolbar>
-            </AppBar>
+        <Box component="aside" className="forum-sidebar">
+            <Button component={RouterLink} to={user ? "/topics" : "/"} color="inherit" className="forum-brand">
+                NUS Forum
+            </Button>
+            <Box component="nav" aria-label="Main navigation" className="forum-navigation">
+                {links.map(({ label, to, active }) => (
+                    <Button
+                        key={label}
+                        component={RouterLink}
+                        to={to}
+                        color="inherit"
+                        aria-current={active ? "page" : undefined}
+                        className={`forum-nav-link${active ? " is-active" : ""}`}
+                    >
+                        {label}
+                    </Button>
+                ))}
+            </Box>
+            {user ? (
+                <Button
+                    color="inherit"
+                    className="forum-session"
+                    onClick={() => {
+                        logoutMutation.mutate();
+                        logout();
+                    }}
+                >
+                    Log out
+                </Button>
+            ) : (
+                <Button
+                    color="inherit"
+                    className="forum-session"
+                    component={RouterLink}
+                    to="/login"
+                    aria-current={pathname === "/login" ? "page" : undefined}
+                >
+                    Log in
+                </Button>
+            )}
         </Box>
     );
 };

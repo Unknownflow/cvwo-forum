@@ -8,9 +8,9 @@ import useSnackBar from "../hooks/useSnackBar";
 import { useUser } from "../context/userContext";
 import { formatDateTime } from "../utils/utils";
 import React, { useState } from "react";
-import { Box, Card, CardActionArea, CardActions, CardContent, Snackbar, TextField, Typography } from "@mui/material";
-import { useNavigate } from "react-router-dom";
-import CommentIcon from "@mui/icons-material/Comment";
+import { Box, Button, Card, CardContent, Link, Snackbar, TextField, Typography } from "@mui/material";
+import { Link as RouterLink, useNavigate } from "react-router-dom";
+import CommentIcon from "@mui/icons-material/ChatBubbleOutline";
 
 type Props = {
     post: Post;
@@ -81,109 +81,56 @@ const PostItem: React.FC<Props> = ({ post, editable }) => {
     }
 
     return (
-        <Card key={post.id} sx={{ width: "100%", maxWidth: 800, borderRadius: 2 }}>
-            <Box
-                sx={{
-                    display: "flex",
-                    textAlign: "left",
-                    flexDirection: "column",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                }}
-            >
-                {isEditing ? (
-                    <CardContent sx={{ width: "100%" }}>
-                        <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                            <TextField
-                                value={editedPost.header}
-                                required
-                                label="Header"
-                                disabled={isLoading}
-                                aria-label="Post header"
-                                onChange={(event) => setEditedPost({ ...editedPost, header: event.target.value })}
+        <Card component="article" sx={{ width: "100%" }}>
+            {isEditing ? (
+                <CardContent>
+                    <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                        <TextField
+                            autoFocus
+                            value={editedPost.header}
+                            required
+                            label="Header"
+                            disabled={isLoading}
+                            onChange={(event) => setEditedPost({ ...editedPost, header: event.target.value })}
+                        />
+                        <TextField
+                            value={editedPost.body}
+                            required
+                            label="Body"
+                            disabled={isLoading}
+                            multiline
+                            rows={4}
+                            onChange={(event) => setEditedPost({ ...editedPost, body: event.target.value })}
+                        />
+                        <Box sx={{ display: "flex", gap: 1 }}>
+                            <EditModeAction
+                                handleCancelEdit={handleCancelEdit}
+                                handleConfirmEdit={handleConfirmEdit}
+                                isLoading={isLoading}
                             />
-                            <TextField
-                                value={editedPost.body}
-                                required
-                                label="Body"
-                                disabled={isLoading}
-                                aria-label="Post body"
-                                multiline
-                                rows={4}
-                                onChange={(event) => setEditedPost({ ...editedPost, body: event.target.value })}
-                            />
-                        </Box>
-                    </CardContent>
-                ) : (
-                    <CardActionArea onClick={handleNavigate} sx={{ textAlign: "left", wordBreak: "break-all" }}>
-                        <CardContent>
-                            <Typography variant="h6" color="textPrimary" component="p" fontWeight="bold">
-                                {post.header}
-                            </Typography>
-                            <Typography variant="body1" color="textPrimary" component="p">
-                                {post.body}
-                            </Typography>
-                            <Typography variant="body2" color="text.secondary" component="p" display="inline">
-                                Posted by:{" "}
-                            </Typography>
-                            <Typography
-                                display="inline"
-                                variant="body2"
-                                color="text.secondary"
-                                component="p"
-                                onMouseDown={(event) => event.stopPropagation()}
-                                onTouchStart={(event) => event.stopPropagation()}
-                                onClick={(event) => {
-                                    event.stopPropagation();
-                                    event.preventDefault();
-                                    navigate("/users/" + post.author);
-                                }}
-                                sx={{ "&:hover": { textDecoration: "underline" } }}
-                            >
-                                {post.author}
-                            </Typography>
-                            <Typography variant="body2" color="text.secondary" component="p" display="inline">
-                                , {formatDateTime(post.createdAt)}
-                            </Typography>
-                        </CardContent>
-                    </CardActionArea>
-                )}
-
-                <Box
-                    sx={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        width: "100%",
-                        px: 2,
-                        py: 1,
-                    }}
-                >
-                    <Box sx={{ display: "flex", flexDirection: "col", gap: 1 }}>
-                        <PostLikeAction postID={post.id} topicID={post.topicID} likesCount={post.likesCount} />
-                        <Box
-                            onClick={handleNavigate}
-                            sx={{
-                                display: "flex",
-                                alignItems: "center",
-                                gap: 1,
-                                padding: 1,
-                                "&:hover": { bgcolor: "background.default", cursor: "pointer" },
-                            }}
-                        >
-                            <CommentIcon /> {post.commentsCount}
                         </Box>
                     </Box>
-
-                    {isEditable && (
-                        <CardActions sx={{ py: 0 }}>
-                            {isEditing ? (
-                                <EditModeAction
-                                    handleCancelEdit={handleCancelEdit}
-                                    handleConfirmEdit={handleConfirmEdit}
-                                    isLoading={isLoading}
-                                />
-                            ) : (
+                </CardContent>
+            ) : (
+                <>
+                    <Box className="post-header">
+                        <Box className="post-heading">
+                            <Typography variant="h6" component="h2">
+                                <Link component={RouterLink} to={`/topics/${post.topicID}/posts/${post.id}/comments`}>
+                                    {post.header}
+                                </Link>
+                            </Typography>
+                            <Typography className="post-meta" component="p">
+                                by{" "}
+                                <Link component={RouterLink} to={"/users/" + post.author} underline="hover">
+                                    {post.author}
+                                </Link>
+                                {" · "}
+                                <time dateTime={post.createdAt}>{formatDateTime(post.createdAt)}</time>
+                            </Typography>
+                        </Box>
+                        {isEditable && (
+                            <Box className="post-actions">
                                 <ViewModeAction
                                     handleStartEdit={handleStartEdit}
                                     handleDelete={handleDelete}
@@ -191,10 +138,30 @@ const PostItem: React.FC<Props> = ({ post, editable }) => {
                                     isPending={deletePostMutation.isPending}
                                     type="post"
                                 />
-                            )}
-                        </CardActions>
-                    )}
-                </Box>
+                            </Box>
+                        )}
+                    </Box>
+                    <Typography className="post-body">{post.body}</Typography>
+                </>
+            )}
+            <Box className="discussion-footer" sx={{ justifyContent: "flex-start", columnGap: 2 }}>
+                <PostLikeAction postID={post.id} topicID={post.topicID} likesCount={post.likesCount} />
+                <Button
+                    size="small"
+                    startIcon={<CommentIcon fontSize="small" />}
+                    aria-label={`${post.commentsCount} comments on ${post.header}`}
+                    onClick={handleNavigate}
+                    sx={{
+                        color: "primary.main",
+                        fontVariantNumeric: "tabular-nums",
+                        borderLeft: 1,
+                        borderColor: "divider",
+                        borderRadius: 0,
+                        px: 2,
+                    }}
+                >
+                    {post.commentsCount} {post.commentsCount === 1 ? "comment" : "comments"}
+                </Button>
             </Box>
             <Snackbar
                 open={snackBar.open}

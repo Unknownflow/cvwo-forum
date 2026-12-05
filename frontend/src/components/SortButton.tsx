@@ -1,5 +1,5 @@
 import SortOrder, { SortOptions } from "../types/SortOrder";
-import { Box, FormControl, InputLabel, MenuItem, Select, SelectChangeEvent } from "@mui/material";
+import { Box, FormControl, MenuItem, Select, SelectChangeEvent } from "@mui/material";
 import React from "react";
 
 type Props = {
@@ -9,24 +9,30 @@ type Props = {
 };
 
 const SortButton: React.FC<Props> = ({ order, setOrder, sortOptions }) => {
-    const handleOrderChange = (event: SelectChangeEvent) => {
-        setOrder(event.target.value as SortOrder);
-    };
-
+    const handleOrderChange = (event: SelectChangeEvent) => setOrder(event.target.value as SortOrder);
     return (
-        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "left", gap: 1 }}>
-            Sort by:
-            <FormControl variant="filled" sx={{ background: "#e6f7ff" }}>
-                <InputLabel>order</InputLabel>
-                <Select value={order} label="Sort by" onChange={handleOrderChange}>
-                    {sortOptions.map((x: SortOptions) => (
-                        <MenuItem key={x.label} value={x.value}>
-                            {x.label}
-                        </MenuItem>
-                    ))}
-                </Select>
-            </FormControl>
-        </Box>
+        <FormControl size="small" sx={{ minWidth: 160 }}>
+            <Select
+                value={order}
+                inputProps={{ "aria-label": "Sort by" }}
+                onChange={handleOrderChange}
+                sx={{ minHeight: 48 }}
+                renderValue={(value) => (
+                    <>
+                        <Box component="span" sx={{ color: "text.secondary", mr: 1 }}>
+                            Sort:
+                        </Box>
+                        {sortOptions.find((option) => option.value === value)?.label}
+                    </>
+                )}
+            >
+                {sortOptions.map((option) => (
+                    <MenuItem key={option.value} value={option.value}>
+                        {option.label}
+                    </MenuItem>
+                ))}
+            </Select>
+        </FormControl>
     );
 };
 

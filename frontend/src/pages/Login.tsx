@@ -6,16 +6,15 @@ import { Link as RouterLink } from "react-router-dom";
 
 const Login: React.FC = () => {
     const verifyUserMutation = useVerifyUser();
-
     return (
-        <Container maxWidth="xs">
-            <Paper elevation={12} sx={{ marginTop: 8, padding: 2 }}>
+        <Container maxWidth="xs" disableGutters>
+            <Paper className="auth-panel">
                 <AuthForm mutation={verifyUserMutation} label="sign in" />
-                <Box sx={{ display: "flex", justifyContent: "center" }}>
-                    <Typography variant="body2" sx={{ mr: 1, mt: 0.25 }}>
+                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, justifyContent: "center", mt: 3 }}>
+                    <Typography variant="body2" color="text.secondary">
                         Don&apos;t have an account?
                     </Typography>
-                    <Link component={RouterLink} to="/register" underline="hover">
+                    <Link variant="body2" component={RouterLink} to="/register" underline="hover">
                         Sign up
                     </Link>
                 </Box>
