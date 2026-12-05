@@ -19,8 +19,15 @@ type AuthHandler struct {
 
 func SetTokenCookies(w http.ResponseWriter, accessToken, refreshToken string) {
 	secure, err := strconv.ParseBool(os.Getenv("IS_PRODUCTION"))
+	var sameSiteStatus http.SameSite
 	if err != nil {
 		return
+	}
+
+	if secure {
+		sameSiteStatus = http.SameSiteNoneMode
+	} else {
+		sameSiteStatus = http.SameSiteLaxMode
 	}
 
 	http.SetCookie(w, &http.Cookie{
@@ -30,7 +37,7 @@ func SetTokenCookies(w http.ResponseWriter, accessToken, refreshToken string) {
 		Secure:   secure, // TRUE In production, FALSE in development
 		Path:     "/",
 		Expires:  time.Now().Add(15 * time.Minute), // Expires in 15 minutes
-		SameSite: http.SameSiteNoneMode,
+		SameSite: sameSiteStatus,
 	})
 
 	http.SetCookie(w, &http.Cookie{
@@ -40,7 +47,7 @@ func SetTokenCookies(w http.ResponseWriter, accessToken, refreshToken string) {
 		Secure:   secure, // TRUE In production, FALSE in development
 		Path:     "/",
 		Expires:  time.Now().Add(7 * 24 * time.Hour), // Expires in 1 week
-		SameSite: http.SameSiteNoneMode,
+		SameSite: sameSiteStatus,
 	})
 }
 
