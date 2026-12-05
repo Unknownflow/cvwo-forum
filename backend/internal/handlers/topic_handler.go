@@ -127,6 +127,16 @@ func (h *TopicHandler) UpdateTopic(w http.ResponseWriter, r *http.Request) {
 		RespondError(w, http.StatusBadRequest, "Invalid topic ID in URL")
 		return
 	}
+	current, readErr := h.Service.GetTopicByID(topicIDInt)
+	if readErr != nil {
+		RespondError(w, http.StatusNotFound, "Content not found")
+		return
+	}
+	claims, ok := auth.GetUserFromContext(r.Context())
+	if !ok || current.Author != claims.Username {
+		RespondError(w, http.StatusForbidden, "Only the author may change this content")
+		return
+	}
 	newTopic.ID = topicIDInt
 	err = h.Service.UpdateTopic(newTopic)
 
@@ -147,6 +157,16 @@ func (h *TopicHandler) DeleteTopic(w http.ResponseWriter, r *http.Request) {
 	topicIDInt, err := strconv.Atoi(topicID)
 	if err != nil {
 		RespondError(w, http.StatusBadRequest, "Invalid topic ID in URL")
+		return
+	}
+	current, readErr := h.Service.GetTopicByID(topicIDInt)
+	if readErr != nil {
+		RespondError(w, http.StatusNotFound, "Content not found")
+		return
+	}
+	claims, ok := auth.GetUserFromContext(r.Context())
+	if !ok || current.Author != claims.Username {
+		RespondError(w, http.StatusForbidden, "Only the author may change this content")
 		return
 	}
 	err = h.Service.DeleteTopic(topicIDInt)

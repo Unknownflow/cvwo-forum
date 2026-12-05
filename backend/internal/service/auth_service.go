@@ -81,6 +81,7 @@ func (s *authService) VerifyUser(userReq models.UserRequest) (bool, models.UserR
 	userID := s.repo.GetUserID(userReq.Username)
 	userResp = models.UserResponse{
 		ID:       userID,
+		Role:     s.repo.GetUserRole(userReq.Username),
 		Username: userReq.Username,
 	}
 	return success, userResp
@@ -100,7 +101,7 @@ func (s *authService) GenerateRefreshExpiry(username string, refreshToken string
 	}
 
 	// refresh token expire in 7 days
-	expiresAt := time.Now().Add(7 * 24 * time.Hour)
+	expiresAt := time.Now().UTC().Add(7 * 24 * time.Hour)
 	err = s.repo.SaveRefreshToken(userID, refreshToken, expiresAt)
 	return err
 }
@@ -113,33 +114,15 @@ func (s *authService) RefreshSession(oldRefreshToken string) (*token.TokenPair, 
 	}
 
 	userID := s.repo.GetUserID(claims.Username)
-	// Check that the refresh token is not revoked
-	storedToken, err := s.repo.GetRefreshToken(userID)
-	if err != nil {
-		return nil, errors.New("user session not found")
+	if userID == 0 || userID != claims.ID {
+		return nil, errors.New("refresh identity mismatch")
 	}
-
-	// Check if the token matches the one in the DB.
-	if storedToken.Token != oldRefreshToken {
-		return nil, errors.New("refresh token reuse detected or invalid")
-	}
-
-	// Generate a new Token Pair
-	newTokenPair, err := token.GenerateTokenPair(claims.ID, claims.Username, claims.Role)
+	newTokenPair, err := token.GenerateTokenPair(userID, claims.Username, s.repo.GetUserRole(claims.Username))
 	if err != nil {
-		return nil, errors.New("failed to generate new tokens")
+		return nil, err
 	}
-
-	// Remove token
-	err = s.EndSession(oldRefreshToken)
-	if err != nil {
-		return nil, errors.New("failed to end sessio")
-	}
-
-	// Replace old refrsh token with a new one
-	err = s.GenerateRefreshExpiry(claims.Username, newTokenPair.RefreshToken)
-	if err != nil {
-		return nil, errors.New("failed to persist new refresh token")
+	if err := s.repo.RotateRefreshToken(userID, oldRefreshToken, newTokenPair.RefreshToken, time.Now().UTC().Add(7*24*time.Hour)); err != nil {
+		return nil, err
 	}
 
 	return newTokenPair, nil

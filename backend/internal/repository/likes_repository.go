@@ -97,127 +97,64 @@ func (r *likesRepository) ReadByCommentID(commentLikes models.CommentLikes) (mod
 	return resp, nil
 }
 
-func (r *likesRepository) CreatePostLike(postLikes models.PostLikes) error {
-	insertQuery := `INSERT INTO likes (user_id, post_id, like_type) 
-			  VALUES (:user_id, :post_id, :like_type)`
-	// like_type is 1 or -1 depending on whether it is a like / dislike
-
-	tx := r.db.MustBegin()
-	defer tx.Rollback()
-
-	_, err := r.db.NamedExec(insertQuery, postLikes)
-	if err != nil {
-		return fmt.Errorf("failed to execute query: %w", err)
-	}
-
-	updateQuery := `UPDATE posts
-			 SET likes_count = likes_count + :like_type
-			 WHERE id = :post_id`
-
-	_, err = tx.NamedExec(updateQuery, postLikes)
-	if err != nil {
-		return fmt.Errorf("failed to execute query: %w", err)
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("failed to commit transaction: %w", err)
-	}
-
-	return nil
+func (r *likesRepository) CreatePostLike(v models.PostLikes) error {
+	_, err := r.changeVote("posts", "post_id", v.PostID, v.UserID, v.LikeType, false)
+	return err
+}
+func (r *likesRepository) CreateCommentLike(v models.CommentLikes) error {
+	_, err := r.changeVote("comments", "comment_id", v.CommentID, v.UserID, v.LikeType, false)
+	return err
+}
+func (r *likesRepository) DeletePostLike(v models.PostLikes) (int64, error) {
+	return r.changeVote("posts", "post_id", v.PostID, v.UserID, v.LikeType, true)
+}
+func (r *likesRepository) DeleteCommentLike(v models.CommentLikes) (int64, error) {
+	return r.changeVote("comments", "comment_id", v.CommentID, v.UserID, v.LikeType, true)
 }
 
-func (r *likesRepository) CreateCommentLike(commentLikes models.CommentLikes) error {
-	query := `INSERT INTO likes (user_id, comment_id, like_type) 
-			  VALUES (:user_id, :comment_id, :like_type) RETURNING id`
-	// like_type is 1 or -1 depending on whether it is a like / dislike
-
-	tx := r.db.MustBegin()
+// Lock the target before examining votes: all changes to its vote set and total
+// serialize and commit together, including requests for a previously neutral vote.
+func (r *likesRepository) changeVote(table, targetColumn string, targetID, userID, value int, remove bool) (int64, error) {
+	if value != 1 && value != -1 {
+		return 0, errors.New("vote must be 1 or -1")
+	}
+	tx, err := r.db.Beginx()
+	if err != nil {
+		return 0, err
+	}
 	defer tx.Rollback()
-
-	_, err := tx.NamedExec(query, commentLikes)
-	if err != nil {
-		tx.Rollback()
-		return fmt.Errorf("failed to execute query: %w", err)
+	var lockedID int
+	if err = tx.Get(&lockedID, fmt.Sprintf("SELECT id FROM %s WHERE id=$1 FOR UPDATE", table), targetID); err != nil {
+		return 0, err
 	}
-
-	updateQuery := `UPDATE comments
-			 SET likes_count = likes_count + :like_type
-			 WHERE id = :comment_id`
-
-	_, err = tx.NamedExec(updateQuery, commentLikes)
-	if err != nil {
-		return fmt.Errorf("failed to execute query: %w", err)
+	var old int
+	err = tx.Get(&old, fmt.Sprintf("SELECT like_type FROM likes WHERE user_id=$1 AND %s=$2", targetColumn), userID, targetID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return 0, err
 	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("failed to commit transaction: %w", err)
+	exists := err == nil
+	if remove && !exists {
+		return 0, nil
 	}
-
-	return nil
-}
-
-func (r *likesRepository) DeletePostLike(postLikes models.PostLikes) (int64, error) {
-	deleteQuery := "DELETE FROM likes WHERE user_id = :user_id AND post_id = :post_id"
-
-	tx := r.db.MustBegin()
-	defer tx.Rollback()
-
-	result, err := tx.NamedExec(deleteQuery, postLikes)
-
-	if err != nil {
-		return 0, fmt.Errorf("failed to execute delete like post query: %w", err)
+	next := value
+	if remove {
+		next = 0
 	}
-
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		return 0, fmt.Errorf("failed to get rows affected: %w", err)
+	if exists {
+		if _, err = tx.Exec(fmt.Sprintf("DELETE FROM likes WHERE user_id=$1 AND %s=$2", targetColumn), userID, targetID); err != nil {
+			return 0, err
+		}
 	}
-
-	updateQuery := `UPDATE posts
-			 SET likes_count = likes_count - :like_type
-			 WHERE id = :post_id`
-
-	_, err = tx.NamedExec(updateQuery, postLikes)
-	if err != nil {
-		return 0, fmt.Errorf("failed to execute query: %w", err)
+	if next != 0 {
+		if _, err = tx.Exec(fmt.Sprintf("INSERT INTO likes(user_id,%s,like_type) VALUES($1,$2,$3)", targetColumn), userID, targetID, next); err != nil {
+			return 0, err
+		}
 	}
-
-	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("failed to commit transaction: %w", err)
+	if _, err = tx.Exec(fmt.Sprintf("UPDATE %s SET likes_count=likes_count+$1 WHERE id=$2", table), next-old, targetID); err != nil {
+		return 0, err
 	}
-
-	return rowsAffected, nil
-}
-
-func (r *likesRepository) DeleteCommentLike(commentLikes models.CommentLikes) (int64, error) {
-	deleteQuery := "DELETE FROM likes WHERE user_id = :user_id AND comment_id = :comment_id"
-
-	tx := r.db.MustBegin()
-	defer tx.Rollback()
-
-	result, err := tx.NamedExec(deleteQuery, commentLikes)
-
-	if err != nil {
-		return 0, fmt.Errorf("failed to execute delete like comment query: %w", err)
+	if err = tx.Commit(); err != nil {
+		return 0, err
 	}
-
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		return 0, fmt.Errorf("failed to get rows affected: %w", err)
-	}
-
-	updateQuery := `UPDATE comments
-			 SET likes_count = likes_count - :like_type
-			 WHERE id = :comment_id`
-
-	_, err = tx.NamedExec(updateQuery, commentLikes)
-	if err != nil {
-		return 0, fmt.Errorf("failed to execute query: %w", err)
-	}
-
-	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("failed to commit transaction: %w", err)
-	}
-
-	return rowsAffected, nil
+	return 1, nil
 }

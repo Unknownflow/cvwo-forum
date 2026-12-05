@@ -1,6 +1,8 @@
 package token
 
 import (
+	"crypto/rand"
+	"encoding/base64"
 	"fmt"
 	"os"
 	"time"
@@ -11,7 +13,7 @@ import (
 type Claims struct {
 	ID       int    `json:"id"`
 	Username string `json:"username"`
-	Role     string `json:"Role"`
+	Role     string `json:"Role,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -69,10 +71,16 @@ func generateRefreshToken(id int, username string) (string, error) {
 		return "", fmt.Errorf("secret key not found")
 	}
 
+	nonce := make([]byte, 8)
+	if _, err := rand.Read(nonce); err != nil {
+		return "", err
+	}
+
 	claims := Claims{
 		ID:       id,
 		Username: username,
 		RegisteredClaims: jwt.RegisteredClaims{
+			ID:        base64.RawURLEncoding.EncodeToString(nonce),
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * 7 * time.Hour)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 			Issuer:    "web-forum",
