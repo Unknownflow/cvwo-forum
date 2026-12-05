@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -38,6 +39,7 @@ func ConfigureEnvironment() {
 	os.Setenv("JWT_ACCESS_TOKEN_SECRET", AccessSecret)
 	os.Setenv("JWT_REFRESH_TOKEN_SECRET", RefreshSecret)
 	os.Setenv("IS_PRODUCTION", "false")
+	os.Setenv("DB_DEFAULT_ROLE", "student")
 }
 
 var ownerPattern = regexp.MustCompile(`^forum_test_[a-f0-9]{24}$`)
@@ -67,7 +69,7 @@ func StartDatabase(ctx context.Context, owner string) (_ *Database, err error) {
 	}
 	d := &Database{Container: owner, name: owner}
 	// Only mark ownership after docker run succeeds; a pre-existing name is never removed.
-	command := exec.CommandContext(ctx, "docker", "run", "--detach", "--rm", "--name", owner,
+	command := exec.CommandContext(ctx, "docker", "run", "--pull=never", "--detach", "--rm", "--name", owner,
 		"--label", "cvwo.regression.owner="+owner, "--publish", "127.0.0.1::5432",
 		"--env", "POSTGRES_USER", "--env", "POSTGRES_PASSWORD", "--env", "POSTGRES_DB", image)
 	command.Env = append(os.Environ(), "POSTGRES_USER=forum_test", "POSTGRES_PASSWORD="+password, "POSTGRES_DB="+owner)
@@ -76,7 +78,7 @@ func StartDatabase(ctx context.Context, owner string) (_ *Database, err error) {
 	}
 	defer func() {
 		if err != nil {
-			_ = d.Close()
+			err = errors.Join(err, d.Close())
 		}
 	}()
 	output, err := exec.CommandContext(ctx, "docker", "port", owner, "5432/tcp").CombinedOutput()
