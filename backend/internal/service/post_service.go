@@ -3,6 +3,7 @@ package service
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/cvwo_assignment/backend/internal/models"
 	"github.com/cvwo_assignment/backend/internal/repository"
@@ -111,10 +112,10 @@ func (s *postService) DeletePost(id int) error {
 }
 
 func validatePost(post *models.PostRequest) error {
-	if post.Header == "" {
+	if strings.TrimSpace(post.Header) == "" {
 		return fmt.Errorf("header field is required")
 	}
-	if post.Body == "" {
+	if strings.TrimSpace(post.Body) == "" {
 		return fmt.Errorf("body field is required")
 	}
 	return nil

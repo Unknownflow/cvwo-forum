@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/cvwo_assignment/backend/internal/models"
 	"github.com/cvwo_assignment/backend/internal/repository"
@@ -112,10 +113,10 @@ func (s *topicService) DeleteTopic(id int) error {
 }
 
 func validateTopic(topic *models.TopicRequest) error {
-	if topic.Title == "" {
+	if strings.TrimSpace(topic.Title) == "" {
 		return fmt.Errorf("topic field is required")
 	}
-	if topic.Author == "" {
+	if strings.TrimSpace(topic.Author) == "" {
 		return fmt.Errorf("author field is required")
 	}
 	return nil

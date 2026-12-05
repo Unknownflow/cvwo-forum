@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/cvwo_assignment/backend/internal/models"
 	"github.com/cvwo_assignment/backend/internal/repository"
@@ -90,10 +91,10 @@ func (s *commentService) DeleteComment(id int) error {
 }
 
 func validateComment(commentReq *models.CommentRequest) error {
-	if commentReq.Body == "" {
+	if strings.TrimSpace(commentReq.Body) == "" {
 		return fmt.Errorf("body field is required")
 	}
-	if commentReq.Author == "" {
+	if strings.TrimSpace(commentReq.Author) == "" {
 		return fmt.Errorf("author field is required")
 	}
 	return nil
