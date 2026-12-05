@@ -15,9 +15,9 @@ const readPostsByUser = async (user: string) => {
 
 const readPostComments = async (id: number, order: string, searchTerm: string) => {
     const orderArr = order.split(", ");
-    const response = await axiosInstance.get(
-        `${route}${id}/comments?key=${orderArr[0]}&order=${orderArr[1]}&searchTerm=${searchTerm}`,
-    );
+    const response = await axiosInstance.get(`${route}${id}/comments`, {
+        params: { key: orderArr[0], order: orderArr[1], searchTerm },
+    });
     return response.data;
 };
 
