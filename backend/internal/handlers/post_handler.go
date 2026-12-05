@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -86,7 +85,7 @@ func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var newPost models.PostRequest
-	err := json.NewDecoder(r.Body).Decode(&newPost)
+	err := decodeJSON(r, &newPost)
 	defer r.Body.Close()
 
 	if err != nil {
@@ -105,7 +104,7 @@ func (h *PostHandler) CreatePost(w http.ResponseWriter, r *http.Request) {
 
 func (h *PostHandler) UpdatePost(w http.ResponseWriter, r *http.Request) {
 	var newPost models.PostRequest
-	err := json.NewDecoder(r.Body).Decode(&newPost)
+	err := decodeJSON(r, &newPost)
 	defer r.Body.Close()
 
 	if err != nil {

@@ -58,12 +58,13 @@ func (r *topicRepository) ReadByID(id int) (models.TopicResponse, error) {
 
 func (r *topicRepository) ReadPostsByTopicID(id int, key string, order string, searchTerm string) ([]models.PostResponse, error) {
 	var posts []models.PostResponse
-	query := fmt.Sprintf(`SELECT posts.id, posts.header, posts.body, posts.created_at, 
+	query := fmt.Sprintf(`SELECT topics.title, posts.id, posts.header, posts.body, posts.created_at, 
 			  posts.topic_id, posts.likes_count, posts.comments_count, username AS "author" FROM posts
 			  INNER JOIN users ON users.id = posts.user_id
+ INNER JOIN topics ON topics.id = posts.topic_id
 			  LEFT JOIN likes ON likes.post_id = posts.id
 			  WHERE posts.topic_id = $1 AND (posts.header LIKE $2 OR posts.body ILIKE $3)
-			  GROUP BY posts.id, users.id
+			  GROUP BY posts.id, users.id, topics.id
 			  ORDER BY %s %s`, key, order)
 	err := r.db.Select(&posts, query, id, searchTerm, searchTerm)
 	if err != nil {

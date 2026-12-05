@@ -9,12 +9,13 @@ import (
 	"time"
 
 	"github.com/cvwo_assignment/backend/internal/models"
+	"github.com/cvwo_assignment/backend/internal/token"
 	"github.com/jmoiron/sqlx"
 )
 
 type AuthRepository interface {
 	ValidateUser(userReq models.UserRequest) (bool, error)
-	SaveUser(user models.User) (models.UserResponse, error)
+	SaveUser(user models.User) (models.UserResponse, *token.TokenPair, error)
 	GetPassword(userReq models.UserRequest) string
 	GetUserID(username string) int
 	GetUserRole(username string) string
@@ -62,26 +63,38 @@ func (r *authRepository) ValidateUser(userReq models.UserRequest) (bool, error) 
 	return true, nil
 }
 
-func (r *authRepository) SaveUser(user models.User) (models.UserResponse, error) {
+func (r *authRepository) SaveUser(user models.User) (models.UserResponse, *token.TokenPair, error) {
 	var userResp models.UserResponse
 	user.Role = os.Getenv("DB_DEFAULT_ROLE")
 	query := `INSERT INTO users (username, password, role)
 			  VALUES ($1, $2, $3)
 			  RETURNING id, username, role`
 
-	tx := r.db.MustBegin()
-	err := tx.QueryRowx(query, user.Username, user.Password, user.Role).StructScan(&userResp)
+	tx, err := r.db.Beginx()
+	if err != nil {
+		return models.UserResponse{}, nil, err
+	}
+	defer tx.Rollback()
+	err = tx.QueryRowx(query, user.Username, user.Password, user.Role).StructScan(&userResp)
 
 	if err != nil {
 		tx.Rollback()
-		return models.UserResponse{}, fmt.Errorf("failed to insert user: %w", err)
+		return models.UserResponse{}, nil, fmt.Errorf("failed to insert user: %w", err)
+	}
+
+	pair, err := token.GenerateTokenPair(userResp.ID, userResp.Username, userResp.Role)
+	if err != nil {
+		return models.UserResponse{}, nil, err
+	}
+	if _, err = tx.Exec("INSERT INTO refresh_tokens(user_id,token,expires_at) VALUES($1,$2,$3)", userResp.ID, pair.RefreshToken, time.Now().UTC().Add(7*24*time.Hour)); err != nil {
+		return models.UserResponse{}, nil, err
 	}
 
 	if err := tx.Commit(); err != nil {
-		return models.UserResponse{}, fmt.Errorf("failed to commit transaction: %w", err)
+		return models.UserResponse{}, nil, fmt.Errorf("failed to commit transaction: %w", err)
 	}
 
-	return userResp, nil
+	return userResp, pair, nil
 }
 
 func (r *authRepository) GetPassword(userReq models.UserRequest) string {

@@ -28,9 +28,10 @@ func NewPostRepository(db *sqlx.DB) PostRepository {
 
 func (r *postRepository) ReadByID(id int) (models.PostResponse, error) {
 	var post models.PostResponse
-	query := `SELECT posts.id, posts.header, posts.body, posts.created_at, 
+	query := `SELECT topics.title, posts.id, posts.header, posts.body, posts.created_at, 
 			  posts.topic_id, posts.comments_count, posts.likes_count, username AS "author" FROM posts
 			  INNER JOIN users ON users.id = posts.user_id
+ INNER JOIN topics ON topics.id = posts.topic_id
 			  WHERE posts.id = $1`
 	err := r.db.QueryRowx(query, id).StructScan(&post)
 	if err != nil {
@@ -64,12 +65,13 @@ func (r *postRepository) ReadByUser(user string) ([]models.PostResponse, error) 
 
 func (r *postRepository) ReadCommentsByPostID(id int, key string, order string, searchTerm string) ([]models.CommentResponse, error) {
 	var comments []models.CommentResponse
-	query := fmt.Sprintf(`SELECT comments.id, comments.body, comments.created_at,
+	query := fmt.Sprintf(`SELECT posts.header, posts.topic_id, comments.id, comments.body, comments.created_at,
 			  comments.post_id, comments.likes_count, username AS "author" FROM comments
 			  INNER JOIN users ON users.id = comments.user_id
+ INNER JOIN posts ON posts.id = comments.post_id
 			  LEFT JOIN likes ON likes.comment_id = comments.id
 			  WHERE comments.post_id = $1 AND (comments.body ILIKE $2)
-			  GROUP BY comments.id, users.id
+			  GROUP BY comments.id, users.id, posts.id
 			  ORDER BY %s %s`, key, order)
 	err := r.db.Select(&comments, query, id, searchTerm)
 	if err != nil {
@@ -145,14 +147,14 @@ func (r *postRepository) Delete(id int) (int64, error) {
 	tx := r.db.MustBegin()
 	defer tx.Rollback()
 
-	searchQuery := `SELECT topic_id FROM posts WHERE id = $1`
+	searchQuery := `SELECT topic_id FROM posts WHERE id = $1 FOR UPDATE`
 	err := tx.Get(&topicID, searchQuery, id)
 	if err != nil {
 		return 0, fmt.Errorf("failed to get topic id: %w", err)
 	}
 
 	query := "DELETE FROM posts WHERE id = $1"
-	result, err := r.db.Exec(query, id)
+	result, err := tx.Exec(query, id)
 
 	if err != nil {
 		return 0, fmt.Errorf("failed to execute delete post query: %w", err)

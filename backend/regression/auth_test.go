@@ -2,14 +2,15 @@ package regression_test
 
 import (
 	"fmt"
-	"github.com/cvwo_assignment/backend/internal/testsupport"
-	"github.com/cvwo_assignment/backend/internal/token"
-	"github.com/golang-jwt/jwt/v5"
 	"net/http"
 	"net/url"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/cvwo_assignment/backend/internal/testsupport"
+	"github.com/cvwo_assignment/backend/internal/token"
+	"github.com/golang-jwt/jwt/v5"
 )
 
 func cookieValue(t *testing.T, h *testsupport.Harness, c *http.Client, name string) string {
@@ -36,13 +37,33 @@ func TestRefreshSurvivesOtherAccountsAndRotatesOnce(t *testing.T) {
 	old := cookieValue(t, h, alice, "refresh_token")
 	_ = signup(t, h, "bob")
 	fresh := refreshClient(t, h, old)
-	h.JSON(t, fresh, "POST", "/topics/", map[string]any{"title": "Renewed write", "author": "spoof"}, 201, nil)
+	accessClaims, err := token.ValidateAccessToken(cookieValue(t, h, alice, "access_token"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	accessClaims.ExpiresAt = jwt.NewNumericDate(time.Now().Add(-time.Hour))
+	expired, err := jwt.NewWithClaims(jwt.SigningMethodHS256, accessClaims).SignedString([]byte(testsupport.AccessSecret))
+	if err != nil {
+		t.Fatal(err)
+	}
+	endpoint, _ := url.Parse(h.Server.URL)
+	fresh.Jar.SetCookies(endpoint, []*http.Cookie{{Name: "access_token", Value: expired, Path: "/"}})
+	renewal := h.JSON(t, fresh, "POST", "/topics/", map[string]any{"title": "Renewed write", "author": "spoof"}, 201, nil)
+	if len(renewal.Cookies()) != 2 {
+		t.Fatal("refresh did not replace both session cookies")
+	}
 	next := cookieValue(t, h, fresh, "refresh_token")
 	if next == old {
 		t.Fatal("refresh rotation reused the old credential")
 	}
 	h.JSON(t, refreshClient(t, h, old), "GET", "/topics/?key=title&order=asc", nil, 401, nil)
-	h.JSON(t, refreshClient(t, h, next), "GET", "/topics/?key=title&order=asc", nil, 200, nil)
+	var topics []struct {
+		Author string `json:"author"`
+	}
+	h.JSON(t, refreshClient(t, h, next), "GET", "/topics/?key=title&order=asc", nil, 200, &topics)
+	if len(topics) != 1 || topics[0].Author != "alice" {
+		t.Fatal("refresh did not execute the original write once as Alice")
+	}
 }
 func TestSignupRoleComesFromServer(t *testing.T) {
 	h := testsupport.New(t)
@@ -61,7 +82,6 @@ func TestSignupRoleComesFromServer(t *testing.T) {
 	if err != nil || claims.Role != "student" {
 		t.Fatal("login trusted payload role")
 	}
-	_ = fmt.Sprint(claims.ID)
 }
 func TestEveryForumRouteRequiresSession(t *testing.T) {
 	h := testsupport.New(t)
@@ -93,7 +113,9 @@ func TestCredentialValidationBoundariesAndUsableLogin(t *testing.T) {
 				if r.StatusCode != 201 {
 					t.Fatalf("signup=%d", r.StatusCode)
 				}
-				h.JSON(t, h.Client(t), "POST", "/auth/login", map[string]any{"username": "alice", "password": row.pass}, 202, nil)
+				loginClient := h.Client(t)
+				h.JSON(t, loginClient, "POST", "/auth/login", map[string]any{"username": "alice", "password": row.pass}, 202, nil)
+				h.JSON(t, loginClient, "GET", "/topics/?key=title&order=asc", nil, 200, nil)
 				h.JSON(t, c, "GET", "/topics/?key=title&order=asc", nil, 200, nil)
 				reject(t, h, h.Client(t), "POST", "/auth/signup", map[string]any{"username": "alice", "password": row.pass})
 			} else {
@@ -104,7 +126,9 @@ func TestCredentialValidationBoundariesAndUsableLogin(t *testing.T) {
 					t.Fatal("invalid signup issued cookies")
 				}
 				var n int
-				h.DB.Get(&n, "SELECT count(*) FROM users")
+				if err := h.DB.Get(&n, "SELECT count(*) FROM users"); err != nil {
+					t.Fatal(err)
+				}
 				if n != 0 {
 					t.Fatal("partial account created")
 				}
@@ -116,7 +140,9 @@ func TestCredentialValidationBoundariesAndUsableLogin(t *testing.T) {
 		h.Reset(t)
 		reject(t, h, h.Client(t), "POST", "/auth/signup", body)
 		var n int
-		h.DB.Get(&n, "SELECT count(*) FROM users")
+		if err := h.DB.Get(&n, "SELECT count(*) FROM users"); err != nil {
+			t.Fatal(err)
+		}
 		if n != 0 {
 			t.Fatal("invalid details created partial account")
 		}
@@ -292,8 +318,12 @@ func TestWhitespaceUsernameDoesNotCreatePartialAccount(t *testing.T) {
 	h.JSON(t, c, "GET", "/topics/?key=title&order=asc", nil, 200, nil)
 	reject(t, h, h.Client(t), "POST", "/auth/signup", map[string]any{"username": " alice ", "password": password})
 	var users, sessions int
-	h.DB.Get(&users, "SELECT count(*) FROM users")
-	h.DB.Get(&sessions, "SELECT count(*) FROM refresh_tokens WHERE is_revoked=false")
+	if err := h.DB.Get(&users, "SELECT count(*) FROM users"); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.DB.Get(&sessions, "SELECT count(*) FROM refresh_tokens WHERE is_revoked=false"); err != nil {
+		t.Fatal(err)
+	}
 	if users != 1 || sessions != 1 {
 		t.Fatalf("users=%d active sessions=%d", users, sessions)
 	}

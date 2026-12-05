@@ -26,9 +26,10 @@ func NewCommentRepository(db *sqlx.DB) CommentRepository {
 
 func (r *commentRepository) ReadByID(id int) (models.CommentResponse, error) {
 	var comment models.CommentResponse
-	query := `SELECT comments.id, comments.body, comments.created_at,
+	query := `SELECT posts.header, posts.topic_id, comments.id, comments.body, comments.created_at,
 			  comments.post_id, comments.likes_count, username AS "author" FROM comments
 			  INNER JOIN users ON users.id = comments.user_id
+ INNER JOIN posts ON posts.id = comments.post_id
 			  WHERE comments.id = $1`
 	err := r.db.QueryRowx(query, id).StructScan(&comment)
 	if err != nil {
@@ -101,7 +102,7 @@ func (r *commentRepository) Delete(id int) (int64, error) {
 	tx := r.db.MustBegin()
 	defer tx.Rollback()
 
-	searchQuery := `SELECT post_id FROM comments WHERE id = $1`
+	searchQuery := `SELECT post_id FROM comments WHERE id = $1 FOR UPDATE`
 	err := tx.Get(&postID, searchQuery, id)
 	if err != nil {
 		return 0, fmt.Errorf("failed to get post id: %w", err)

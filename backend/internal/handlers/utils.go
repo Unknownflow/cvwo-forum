@@ -2,6 +2,8 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 
 	"github.com/cvwo_assignment/backend/internal/database"
@@ -26,4 +28,17 @@ func GetDBConnection(w http.ResponseWriter) (*database.Database, bool) {
 		return nil, false
 	}
 	return db, true
+}
+
+// Decode exactly one JSON value before a handler performs any writes.
+func decodeJSON(r *http.Request, target any) error {
+	decoder := json.NewDecoder(r.Body)
+	if err := decoder.Decode(target); err != nil {
+		return err
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
+		return errors.New("request must contain exactly one JSON value")
+	}
+	return nil
 }
