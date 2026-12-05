@@ -5,6 +5,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -20,7 +21,7 @@ import (
 	"github.com/cvwo_assignment/backend/internal/testsupport"
 )
 
-func run() error {
+func run() (result error) {
 	build := flag.String("build", "", "absolute built React directory")
 	owner := flag.String("owner", "", "unique disposable database owner")
 	flag.Parse()
@@ -43,7 +44,7 @@ func run() error {
 	}
 	defer func() {
 		if err := db.Close(); err != nil {
-			log.Printf("regression cleanup: %v", err)
+			result = errors.Join(result, fmt.Errorf("regression cleanup: %w", err))
 		}
 	}()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")

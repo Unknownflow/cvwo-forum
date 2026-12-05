@@ -29,6 +29,7 @@ func New(t testing.TB) *Harness {
 	t.Setenv("JWT_ACCESS_TOKEN_SECRET", AccessSecret)
 	t.Setenv("JWT_REFRESH_TOKEN_SECRET", RefreshSecret)
 	t.Setenv("IS_PRODUCTION", "false")
+	t.Setenv("DB_DEFAULT_ROLE", "student")
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	db, err := StartDatabase(ctx, "")
