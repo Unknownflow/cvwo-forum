@@ -2,10 +2,11 @@ package regression_test
 
 import (
 	"fmt"
-	"github.com/cvwo_assignment/backend/internal/models"
-	"github.com/cvwo_assignment/backend/internal/testsupport"
 	"reflect"
 	"testing"
+
+	"github.com/cvwo_assignment/backend/internal/models"
+	"github.com/cvwo_assignment/backend/internal/testsupport"
 )
 
 func execSQL(t *testing.T, h *testsupport.Harness, q string, args ...any) {
@@ -16,6 +17,7 @@ func execSQL(t *testing.T, h *testsupport.Harness, q string, args ...any) {
 }
 func TestWriteFailuresRollbackContentVotesAndCounters(t *testing.T) {
 	h := testsupport.New(t)
+	defer assertIntegrity(t, h)
 	alice := signup(t, h, "alice")
 	a := topic(t, h, alice, "Atomic topic")
 	p := post(t, h, alice, a.ID, "Atomic post")
@@ -30,6 +32,23 @@ func TestWriteFailuresRollbackContentVotesAndCounters(t *testing.T) {
 			t.Fatal("failed post creation persisted")
 		}
 	})
+	t.Run("commentCreation", func(t *testing.T) {
+		execSQL(t, h, "ALTER TABLE posts ADD CONSTRAINT reject_count CHECK(comments_count <= 1)")
+		reject(t, h, alice, "POST", "/comments/", map[string]any{"body": "Must rollback", "author": "alice", "postID": p.ID})
+		execSQL(t, h, "ALTER TABLE posts DROP CONSTRAINT reject_count")
+		var rows []models.CommentResponse
+		h.JSON(t, alice, "GET", fmt.Sprintf("/posts/%d/comments?key=created_at&order=asc", p.ID), nil, 200, &rows)
+		if len(rows) != 1 {
+			t.Fatal("failed comment creation persisted")
+		}
+	})
+	t.Run("commentDeletion", func(t *testing.T) {
+		execSQL(t, h, "ALTER TABLE posts ADD CONSTRAINT reject_count CHECK(comments_count >= 1)")
+		reject(t, h, alice, "DELETE", fmt.Sprintf("/comments/%d", c.ID), nil)
+		execSQL(t, h, "ALTER TABLE posts DROP CONSTRAINT reject_count")
+		h.JSON(t, alice, "GET", fmt.Sprintf("/comments/%d", c.ID), nil, 200, nil)
+	})
+
 	t.Run("postDeletion", func(t *testing.T) {
 		execSQL(t, h, "ALTER TABLE topics ADD CONSTRAINT reject_count CHECK(posts_count >= 1)")
 		reject(t, h, alice, "DELETE", fmt.Sprintf("/posts/%d", p.ID), nil)
@@ -49,11 +68,20 @@ func TestWriteFailuresRollbackContentVotesAndCounters(t *testing.T) {
 			reject(t, h, alice, "POST", "/"+kind+"/likes/", map[string]any{field: id, "likeType": 1})
 			execSQL(t, h, "ALTER TABLE "+kind+" DROP CONSTRAINT reject_vote")
 			assertVote(t, h, alice, kind, id, 0)
+			vote(t, h, alice, kind, id, 1)
+			execSQL(t, h, "ALTER TABLE "+kind+" ADD CONSTRAINT reject_vote CHECK(likes_count >= 1)")
+			reject(t, h, alice, "DELETE", fmt.Sprintf("/%s/likes/%d?like_type=1", kind, id), nil)
+			execSQL(t, h, "ALTER TABLE "+kind+" DROP CONSTRAINT reject_vote")
+			assertVote(t, h, alice, kind, id, 1)
+			h.JSON(t, alice, "DELETE", fmt.Sprintf("/%s/likes/%d?like_type=1", kind, id), nil, 200, nil)
+			assertVote(t, h, alice, kind, id, 0)
+
 		})
 	}
 }
 func TestCRUDPersistsURLIdentityHierarchyProfilesAndCascades(t *testing.T) {
 	h := testsupport.New(t)
+	defer assertIntegrity(t, h)
 	alice := signup(t, h, "alice")
 	bob := signup(t, h, "bob")
 	a := topic(t, h, alice, "Alice")
@@ -110,6 +138,10 @@ func TestCRUDPersistsURLIdentityHierarchyProfilesAndCascades(t *testing.T) {
 	if !reflect.DeepEqual(remaining, other) {
 		t.Fatal("unrelated hierarchy changed")
 	}
+	expectIDs(t, h, alice, "/posts/user/alice", []int{})
+	expectIDs(t, h, bob, "/posts/likes/?key=likes_count&order=desc", []int{})
+	expectIDs(t, h, bob, "/comments/likes/?key=created_at&order=asc", []int{})
+
 	var orphaned int
 	if err := h.DB.Get(&orphaned, "SELECT count(*) FROM likes"); err != nil {
 		t.Fatal(err)

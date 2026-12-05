@@ -2,10 +2,11 @@ package regression_test
 
 import (
 	"fmt"
-	"github.com/cvwo_assignment/backend/internal/models"
-	"github.com/cvwo_assignment/backend/internal/testsupport"
 	"net/http"
 	"testing"
+
+	"github.com/cvwo_assignment/backend/internal/models"
+	"github.com/cvwo_assignment/backend/internal/testsupport"
 )
 
 const password = "RegressionPass1"
@@ -88,5 +89,17 @@ func TestContributionsRequireTheirAuthenticatedAuthor(t *testing.T) {
 	h.JSON(t, alice, "GET", fmt.Sprintf("/posts/%d", p.ID), nil, 200, &got)
 	if got.Header != p.Header || got.CommentsCount != 1 {
 		t.Fatalf("forbidden requests changed post: %+v", got)
+	}
+}
+func assertIntegrity(t *testing.T, h *testsupport.Harness) {
+	t.Helper()
+	for name, query := range map[string]string{"topicPostCounters": "SELECT count(*) FROM topics t WHERE t.posts_count <> (SELECT count(*) FROM posts p WHERE p.topic_id=t.id)", "postCommentCounters": "SELECT count(*) FROM posts p WHERE p.comments_count <> (SELECT count(*) FROM comments c WHERE c.post_id=p.id)", "postVoteCounters": "SELECT count(*) FROM posts p WHERE p.likes_count <> (SELECT COALESCE(sum(l.like_type),0) FROM likes l WHERE l.post_id=p.id)", "commentVoteCounters": "SELECT count(*) FROM comments c WHERE c.likes_count <> (SELECT COALESCE(sum(l.like_type),0) FROM likes l WHERE l.comment_id=c.id)", "duplicateVotes": "SELECT count(*) FROM (SELECT user_id,post_id,comment_id FROM likes GROUP BY user_id,post_id,comment_id HAVING count(*)>1) duplicate_votes"} {
+		var mismatches int
+		if err := h.DB.Get(&mismatches, query); err != nil {
+			t.Fatal(err)
+		}
+		if mismatches != 0 {
+			t.Fatalf("%s has %d inconsistent rows", name, mismatches)
+		}
 	}
 }

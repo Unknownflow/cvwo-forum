@@ -4,11 +4,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"github.com/cvwo_assignment/backend/internal/models"
-	"github.com/cvwo_assignment/backend/internal/testsupport"
 	"net/http"
 	"testing"
 	"time"
+
+	"github.com/cvwo_assignment/backend/internal/models"
+	"github.com/cvwo_assignment/backend/internal/testsupport"
 )
 
 type concurrentResult struct {
@@ -83,6 +84,7 @@ func TestOverlappingDeletesDecrementCountersOnlyOnce(t *testing.T) {
 	for _, kind := range []string{"posts", "comments"} {
 		t.Run(kind, func(t *testing.T) {
 			h.Reset(t)
+			defer assertIntegrity(t, h)
 			c := signup(t, h, "alice")
 			a := topic(t, h, c, "Topic")
 			p := post(t, h, c, a.ID, "Post")
@@ -123,6 +125,7 @@ func TestOverlappingVotesKeepOneEffectiveVote(t *testing.T) {
 	for _, kind := range []string{"posts", "comments"} {
 		t.Run(kind, func(t *testing.T) {
 			h.Reset(t)
+			defer assertIntegrity(t, h)
 			c := signup(t, h, "alice")
 			a := topic(t, h, c, "Topic")
 			p := post(t, h, c, a.ID, "Post")
