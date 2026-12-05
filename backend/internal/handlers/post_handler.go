@@ -119,6 +119,16 @@ func (h *PostHandler) UpdatePost(w http.ResponseWriter, r *http.Request) {
 		RespondError(w, http.StatusBadRequest, "Invalid post ID in URL")
 		return
 	}
+	current, readErr := h.Service.GetPostByID(postIDInt)
+	if readErr != nil {
+		RespondError(w, http.StatusNotFound, "Content not found")
+		return
+	}
+	claims, ok := auth.GetUserFromContext(r.Context())
+	if !ok || current.Author != claims.Username {
+		RespondError(w, http.StatusForbidden, "Only the author may change this content")
+		return
+	}
 	newPost.ID = postIDInt
 	err = h.Service.UpdatePost(newPost)
 
@@ -139,6 +149,16 @@ func (h *PostHandler) DeletePost(w http.ResponseWriter, r *http.Request) {
 	postIDInt, err := strconv.Atoi(postID)
 	if err != nil {
 		RespondError(w, http.StatusBadRequest, "Invalid post ID in URL")
+		return
+	}
+	current, readErr := h.Service.GetPostByID(postIDInt)
+	if readErr != nil {
+		RespondError(w, http.StatusNotFound, "Content not found")
+		return
+	}
+	claims, ok := auth.GetUserFromContext(r.Context())
+	if !ok || current.Author != claims.Username {
+		RespondError(w, http.StatusForbidden, "Only the author may change this content")
 		return
 	}
 	err = h.Service.DeletePost(postIDInt)

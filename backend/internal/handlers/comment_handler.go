@@ -73,6 +73,16 @@ func (h *CommentHandler) UpdateComment(w http.ResponseWriter, r *http.Request) {
 		RespondError(w, http.StatusBadRequest, "Invalid comment ID in URL")
 		return
 	}
+	current, readErr := h.Service.GetCommentByID(commentIDInt)
+	if readErr != nil {
+		RespondError(w, http.StatusNotFound, "Content not found")
+		return
+	}
+	claims, ok := auth.GetUserFromContext(r.Context())
+	if !ok || current.Author != claims.Username {
+		RespondError(w, http.StatusForbidden, "Only the author may change this content")
+		return
+	}
 	newComment.ID = commentIDInt
 	err = h.Service.UpdateComment(newComment)
 
@@ -93,6 +103,16 @@ func (h *CommentHandler) DeleteComment(w http.ResponseWriter, r *http.Request) {
 	commentIDInt, err := strconv.Atoi(commentID)
 	if err != nil {
 		RespondError(w, http.StatusBadRequest, "Invalid comment ID in URL")
+		return
+	}
+	current, readErr := h.Service.GetCommentByID(commentIDInt)
+	if readErr != nil {
+		RespondError(w, http.StatusNotFound, "Content not found")
+		return
+	}
+	claims, ok := auth.GetUserFromContext(r.Context())
+	if !ok || current.Author != claims.Username {
+		RespondError(w, http.StatusForbidden, "Only the author may change this content")
 		return
 	}
 	err = h.Service.DeleteComment(commentIDInt)
