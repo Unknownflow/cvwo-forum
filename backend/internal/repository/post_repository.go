@@ -145,14 +145,14 @@ func (r *postRepository) Delete(id int) (int64, error) {
 	tx := r.db.MustBegin()
 	defer tx.Rollback()
 
-	searchQuery := `SELECT topic_id FROM posts WHERE id = $1`
+	searchQuery := `SELECT topic_id FROM posts WHERE id = $1 FOR UPDATE`
 	err := tx.Get(&topicID, searchQuery, id)
 	if err != nil {
 		return 0, fmt.Errorf("failed to get topic id: %w", err)
 	}
 
 	query := "DELETE FROM posts WHERE id = $1"
-	result, err := r.db.Exec(query, id)
+	result, err := tx.Exec(query, id)
 
 	if err != nil {
 		return 0, fmt.Errorf("failed to execute delete post query: %w", err)
