@@ -2,11 +2,12 @@ package regression_test
 
 import (
 	"fmt"
-	"github.com/cvwo_assignment/backend/internal/models"
-	"github.com/cvwo_assignment/backend/internal/testsupport"
 	"net/http"
 	"reflect"
 	"testing"
+
+	"github.com/cvwo_assignment/backend/internal/models"
+	"github.com/cvwo_assignment/backend/internal/testsupport"
 )
 
 func expectIDs(t *testing.T, h *testsupport.Harness, c *http.Client, path string, want []int) {
@@ -25,6 +26,7 @@ func expectIDs(t *testing.T, h *testsupport.Harness, c *http.Client, path string
 }
 func TestSortsScopedSearchLikesAndProfiles(t *testing.T) {
 	h := testsupport.New(t)
+	defer assertIntegrity(t, h)
 	alice := signup(t, h, "alice")
 	bob := signup(t, h, "bob")
 	z := topic(t, h, alice, "Zulu")
@@ -81,6 +83,21 @@ func TestSortsScopedSearchLikesAndProfiles(t *testing.T) {
 		}
 		expectIDs(t, h, alice, "/"+kind+"/likes/?key=created_at&order=asc", []int{})
 	}
+	var likedPosts []models.PostResponse
+	h.JSON(t, bob, "GET", "/posts/likes/?key=likes_count&order=desc", nil, 200, &likedPosts)
+	for _, v := range likedPosts {
+		if v.TopicID != z.ID || v.Title != "Zulu" || v.Author != "alice" {
+			t.Fatal("liked post lost its discussion link")
+		}
+	}
+	var likedComments []models.CommentResponse
+	h.JSON(t, bob, "GET", "/comments/likes/?key=likes_count&order=desc", nil, 200, &likedComments)
+	for _, v := range likedComments {
+		if v.PostID != p1.ID || v.TopicID != z.ID || v.PostHeader != p1.Header || v.Author != "alice" {
+			t.Fatal("liked comment lost its discussion link")
+		}
+	}
+
 	var profile []models.PostResponse
 	h.JSON(t, bob, "GET", "/posts/user/alice", nil, 200, &profile)
 	if len(profile) != 3 {
@@ -90,5 +107,32 @@ func TestSortsScopedSearchLikesAndProfiles(t *testing.T) {
 		if v.Author != "alice" || v.TopicID != z.ID || v.Title != "Zulu" {
 			t.Fatal("profile lost author/discussion context")
 		}
+	}
+}
+func TestContentReadsIncludeTheirDiscussionContext(t *testing.T) {
+	h := testsupport.New(t)
+	c := signup(t, h, "alice")
+	a := topic(t, h, c, "Context topic")
+	p := post(t, h, c, a.ID, "Context post")
+	reply := comment(t, h, c, p.ID, "Context reply")
+	var got models.PostResponse
+	h.JSON(t, c, "GET", fmt.Sprintf("/posts/%d", p.ID), nil, 200, &got)
+	if got.Title != a.Title || got.TopicID != a.ID {
+		t.Errorf("post context title=%q topicID=%d want %q/%d", got.Title, got.TopicID, a.Title, a.ID)
+	}
+	var posts []models.PostResponse
+	h.JSON(t, c, "GET", fmt.Sprintf("/topics/%d/posts?key=created_at&order=asc", a.ID), nil, 200, &posts)
+	if len(posts) != 1 || posts[0].Title != a.Title {
+		t.Error("post list omitted discussion title")
+	}
+	var detail models.CommentResponse
+	h.JSON(t, c, "GET", fmt.Sprintf("/comments/%d", reply.ID), nil, 200, &detail)
+	if detail.PostID != p.ID || detail.TopicID != a.ID || detail.PostHeader != p.Header {
+		t.Errorf("comment omitted discussion context: %+v", detail)
+	}
+	var comments []models.CommentResponse
+	h.JSON(t, c, "GET", fmt.Sprintf("/posts/%d/comments?key=created_at&order=asc", p.ID), nil, 200, &comments)
+	if len(comments) != 1 || comments[0].PostID != p.ID || comments[0].TopicID != a.ID || comments[0].PostHeader != p.Header {
+		t.Error("comment list omitted discussion context")
 	}
 }
