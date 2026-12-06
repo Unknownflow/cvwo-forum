@@ -1,7 +1,8 @@
 import { readCommentLikes } from "../api/commentLikes";
 import { useUser } from "../context/userContext";
 import { useCreateCommentLike, useDeleteCommentLike } from "../hooks/commentLikes";
-import { Box, Button, IconButton } from "@mui/material";
+import useSnackBar from "../hooks/useSnackBar";
+import { Box, Button, IconButton, Snackbar } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import ThumbUpIcon from "@mui/icons-material/ArrowUpward";
@@ -17,6 +18,8 @@ type Props = {
 
 const CommentLikeAction: React.FC<Props> = ({ commentID, postID, likesCount }) => {
     const { user } = useUser();
+    const { snackBar, showSnackBar, handleSnackBarClose } = useSnackBar();
+    const mutationOptions = { onError: () => showSnackBar("Failed to update vote.") };
     const createCommentLikeMutation = useCreateCommentLike(commentID, postID, user);
     const deleteCommentLikeMutation = useDeleteCommentLike(commentID, postID, user);
     const [likeStatus, setLikeStatus] = useState<LikeType>(0);
@@ -38,11 +41,11 @@ const CommentLikeAction: React.FC<Props> = ({ commentID, postID, likesCount }) =
     const handleLikeUpdate = () => {
         if (likeStatus === 1) {
             // Already liked, remove like
-            deleteCommentLikeMutation.mutate({ id: commentID, commentID, likeType: likeStatus });
+            deleteCommentLikeMutation.mutate({ id: commentID, commentID, likeType: likeStatus }, mutationOptions);
             setLikeStatus(0);
         } else {
             // Not liked or disliked, add like
-            createCommentLikeMutation.mutate({ commentID, likeType: 1 });
+            createCommentLikeMutation.mutate({ commentID, likeType: 1 }, mutationOptions);
             setLikeStatus(1);
         }
     };
@@ -50,11 +53,11 @@ const CommentLikeAction: React.FC<Props> = ({ commentID, postID, likesCount }) =
     const handleDislikeUpdate = () => {
         if (likeStatus === -1) {
             // Already disliked, remove dislike
-            deleteCommentLikeMutation.mutate({ id: commentID, commentID, likeType: likeStatus });
+            deleteCommentLikeMutation.mutate({ id: commentID, commentID, likeType: likeStatus }, mutationOptions);
             setLikeStatus(0);
         } else {
             // Not disliked or liked, add dislike
-            createCommentLikeMutation.mutate({ commentID, likeType: -1 });
+            createCommentLikeMutation.mutate({ commentID, likeType: -1 }, mutationOptions);
             setLikeStatus(-1);
         }
     };
@@ -81,6 +84,13 @@ const CommentLikeAction: React.FC<Props> = ({ commentID, postID, likesCount }) =
             >
                 <ThumbDownIcon fontSize="small" />
             </IconButton>
+            <Snackbar
+                open={snackBar.open}
+                autoHideDuration={2500}
+                onClose={handleSnackBarClose}
+                message={snackBar.message}
+                anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+            />
         </Box>
     );
 };

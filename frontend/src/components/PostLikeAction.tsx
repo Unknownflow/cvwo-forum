@@ -1,7 +1,8 @@
 import { readPostLikes } from "../api/postLikes";
 import { useUser } from "../context/userContext";
 import { useCreatePostLike, useDeletePostLike } from "../hooks/postLikes";
-import { Box, Button, IconButton } from "@mui/material";
+import useSnackBar from "../hooks/useSnackBar";
+import { Box, Button, IconButton, Snackbar } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import ThumbUpIcon from "@mui/icons-material/ArrowUpward";
@@ -17,6 +18,8 @@ type Props = {
 
 const PostLikeAction: React.FC<Props> = ({ postID, topicID, likesCount }) => {
     const { user } = useUser();
+    const { snackBar, showSnackBar, handleSnackBarClose } = useSnackBar();
+    const mutationOptions = { onError: () => showSnackBar("Failed to update vote.") };
     const [likeStatus, setLikeStatus] = useState<LikeType>(0);
     const { data: postLikesData } = useQuery({
         queryKey: ["postLikes", postID, user],
@@ -39,11 +42,11 @@ const PostLikeAction: React.FC<Props> = ({ postID, topicID, likesCount }) => {
     const handleLikeUpdate = () => {
         if (likeStatus === 1) {
             // Already liked, remove like
-            deletePostLikeMutation.mutate({ id: postID, postID, likeType: likeStatus });
+            deletePostLikeMutation.mutate({ id: postID, postID, likeType: likeStatus }, mutationOptions);
             setLikeStatus(0);
         } else {
             // Not liked or disliked, add like
-            createPostLikeMutation.mutate({ postID, likeType: 1 });
+            createPostLikeMutation.mutate({ postID, likeType: 1 }, mutationOptions);
             setLikeStatus(1);
         }
     };
@@ -51,11 +54,11 @@ const PostLikeAction: React.FC<Props> = ({ postID, topicID, likesCount }) => {
     const handleDislikeUpdate = () => {
         if (likeStatus === -1) {
             // Already disliked, remove dislike
-            deletePostLikeMutation.mutate({ id: postID, postID, likeType: likeStatus });
+            deletePostLikeMutation.mutate({ id: postID, postID, likeType: likeStatus }, mutationOptions);
             setLikeStatus(0);
         } else {
             // Not disliked or liked, add dislike
-            createPostLikeMutation.mutate({ postID, likeType: -1 });
+            createPostLikeMutation.mutate({ postID, likeType: -1 }, mutationOptions);
             setLikeStatus(-1);
         }
     };
@@ -82,6 +85,13 @@ const PostLikeAction: React.FC<Props> = ({ postID, topicID, likesCount }) => {
             >
                 <ThumbDownIcon fontSize="small" />
             </IconButton>
+            <Snackbar
+                open={snackBar.open}
+                autoHideDuration={2500}
+                onClose={handleSnackBarClose}
+                message={snackBar.message}
+                anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+            />
         </Box>
     );
 };
