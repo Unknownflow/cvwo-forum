@@ -56,14 +56,16 @@ for (const kind of ["topic", "post"] as const) {
         const topic = await seedTopic(page.request, "Unavailable topic");
         const post = await seedPost(page.request, topic.id, "Unavailable post");
         await openTopic(page, topic.title);
-        if (kind === "topic") {
-            await nav(page, "Topics").click();
-            await api(page.request, "DELETE", `/topics/${topic.id}`);
-            await card(page, topic.title).getByRole("heading", { name: topic.title, exact: true }).click();
-        } else {
-            await api(page.request, "DELETE", `/posts/${post.id}`);
+        if (kind === "post") {
             await card(page, post.header).getByRole("link", { name: post.header, exact: true }).click();
+            await expect(page.getByRole("status").filter({ hasText: "No comments yet." })).toBeVisible();
         }
+        // Visit while present, then return through browser history after deletion.
+        // A list refetch may correctly remove the deleted card before a click.
+        await nav(page, "Topics").click();
+        await api(page.request, "DELETE", kind === "topic" ? `/topics/${topic.id}` : `/posts/${post.id}`);
+        expect((await page.request.get(kind === "topic" ? `/api/topics/${topic.id}` : `/api/posts/${post.id}`)).ok()).toBe(false);
+        await page.goBack();
         await expect(
             page
                 .getByRole("alert")
