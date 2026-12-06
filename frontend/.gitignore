@@ -27,3 +27,4 @@ yarn-error.log*
 # Functional regression diagnostics (never screenshot baselines)
 /playwright-report
 /test-results
+/regression-report.json

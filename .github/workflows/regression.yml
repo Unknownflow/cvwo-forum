@@ -1,0 +1,140 @@
+name: Regression
+
+on:
+  pull_request:
+  push:
+    branches: ['**']
+
+permissions:
+  contents: read
+
+env:
+  CI: 'true'
+  GOFLAGS: -mod=readonly
+  FORUM_TEST_POSTGRES_IMAGE: postgres:18
+
+jobs:
+  frontend:
+    name: frontend checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22.17.0
+      - name: Install locked frontend dependencies
+        run: |
+          mkdir -p .regression-logs
+          set -o pipefail
+          { npm install --global yarn@1.22.22 && yarn --version && yarn --cwd frontend install --frozen-lockfile --non-interactive; } 2>&1 | tee .regression-logs/install.log
+      - name: Check types, lint, and production build
+        run: |
+          set -o pipefail
+          { yarn --cwd frontend typecheck && yarn --cwd frontend typecheck:e2e && yarn --cwd frontend lint && REACT_APP_API_BASE_URL=/api node scripts/regression-build.cjs; } 2>&1 | tee .regression-logs/frontend.log
+      - name: Prepare safe failure diagnostics
+        if: failure()
+        run: python3 scripts/regression-diagnostics.py --output regression-diagnostics
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: frontend-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          path: regression-diagnostics/
+          if-no-files-found: error
+          retention-days: 7
+          include-hidden-files: false
+
+  api:
+    name: API regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22.17.0
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version: 1.25.5
+          cache-dependency-path: backend/go.sum
+      - name: Prepare disposable PostgreSQL image and Go modules
+        run: |
+          mkdir -p .regression-logs
+          set -o pipefail
+          { node --version && go version && docker version && docker pull "$FORUM_TEST_POSTGRES_IMAGE" && docker image inspect --format '{{json .RepoDigests}}' "$FORUM_TEST_POSTGRES_IMAGE" && (cd backend && go mod download && go mod verify); } 2>&1 | tee .regression-logs/setup.log
+      - name: Run API and database regressions once
+        run: |
+          set -o pipefail
+          node scripts/regression.mjs api -v 2>&1 | tee .regression-logs/api.log
+      - name: Check remaining Go packages
+        working-directory: backend
+        run: |
+          set -o pipefail
+          packages=$(go list ./... | sed '\|/regression$|d; \|/internal/testsupport$|d')
+          go test $packages -count=1 -timeout=5m 2>&1 | tee ../.regression-logs/backend.log
+      - name: Prepare safe failure diagnostics
+        if: failure()
+        run: python3 scripts/regression-diagnostics.py --output regression-diagnostics
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: api-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          path: regression-diagnostics/
+          if-no-files-found: error
+          retention-days: 7
+          include-hidden-files: false
+
+  browser:
+    name: browser regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22.17.0
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version: 1.25.5
+          cache-dependency-path: backend/go.sum
+      - name: Install locked dependencies and Chromium
+        run: |
+          mkdir -p .regression-logs
+          set -o pipefail
+          { npm install --global yarn@1.22.22 && yarn --version && yarn --cwd frontend install --frozen-lockfile --non-interactive && yarn --cwd frontend playwright install --with-deps chromium; } 2>&1 | tee .regression-logs/install.log
+      - name: Prepare disposable PostgreSQL image and Go modules
+        run: |
+          set -o pipefail
+          { node --version && go version && docker version && docker pull "$FORUM_TEST_POSTGRES_IMAGE" && docker image inspect --format '{{json .RepoDigests}}' "$FORUM_TEST_POSTGRES_IMAGE" && (cd backend && go mod download && go mod verify); } 2>&1 | tee .regression-logs/setup.log
+      - name: Run built application browser regressions once
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: regression-report.json
+        run: |
+          set -o pipefail
+          node scripts/regression.mjs browser --reporter=list,json,html 2>&1 | tee .regression-logs/browser.log
+      - name: Prepare safe failure diagnostics
+        if: failure()
+        run: python3 scripts/regression-diagnostics.py --output regression-diagnostics
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: browser-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          path: regression-diagnostics/
+          if-no-files-found: error
+          retention-days: 7
+          include-hidden-files: false

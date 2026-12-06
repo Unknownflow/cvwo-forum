@@ -4,3 +4,8 @@
 /.gemini/
 /.impeccable/
 /.vscode/
+
+# Sanitized CI diagnostics and command logs
+/.regression-logs/
+/.regression-diagnostics/
+/regression-diagnostics/
