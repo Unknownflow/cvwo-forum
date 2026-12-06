@@ -4,10 +4,11 @@ The suites exercise the real Go router, production migrations, PostgreSQL and bu
 
 ## Setup and commands
 
-Use Go 1.25, Node 22, Yarn 1 and running Docker. From `frontend/`:
+Use Go **1.25.5**, Node **22.17.0**, Yarn classic **1.22.22**, Python 3 (for exporting CI diagnostics), and running Docker. These match CI; Go modules remain read-only and Yarn uses the committed `frontend/yarn.lock`. The app frameworks and CRA build system are unchanged. Install Yarn explicitly, then install dependencies from `frontend/`:
 
 ```sh
-yarn install --frozen-lockfile
+npm install --global yarn@1.22.22
+yarn install --frozen-lockfile --non-interactive
 yarn playwright install chromium
 ```
 
@@ -20,7 +21,7 @@ node scripts/regression.mjs api
 node scripts/regression.mjs browser
 ```
 
-Equivalent commands in `frontend/` are `yarn regression:api` and `yarn regression:browser`. Arguments are forwarded: `yarn regression:api -run TestFreshMigrations` or `yarn regression:browser --grep "built application"`. `yarn typecheck`, `yarn typecheck:e2e`, `yarn lint` and `yarn build` run existing frontend checks separately. All commands return a failing exit status on failure.
+Equivalent commands in `frontend/` are `yarn regression:api` and `yarn regression:browser`. Arguments are forwarded: `yarn regression:api -run TestFreshMigrations` or `yarn regression:browser --grep "built application"`. `yarn typecheck`, `yarn typecheck:e2e`, and `yarn lint` run frontend checks separately. For the same dotenv-free production build as CI, run `REACT_APP_API_BASE_URL=/api node scripts/regression-build.cjs` at the repository root (PowerShell: `$env:REACT_APP_API_BASE_URL="/api"; node scripts/regression-build.cjs`). All commands return a failing exit status on failure.
 
 The browser launcher builds React and the Go test host once in an owned temporary directory. It sets `REACT_APP_API_BASE_URL=/api` and bypasses CRA dotenv loading. Each case receives a fresh browser context, app host, migrated PostgreSQL database and available loopback port. The real router is mounted at `/api/` with SPA fallback elsewhere. The production server is never launched.
 
@@ -62,3 +63,24 @@ Add `frontend/e2e/*.spec.ts`; import `{ test, expect }` from `./fixtures`. Fixtu
 Playwright writes ignored `frontend/playwright-report/` and `frontend/test-results/` with retained failure traces, debugging screenshots and redacted `application.log` attachments. Use `yarn playwright show-report` or `yarn playwright show-trace <trace.zip>`. These artifacts aid debugging and do not define appearance expectations. Go reports named failures, expected/actual statuses and malformed JSON.
 
 Check Docker availability, the selected image, browser installation, and the first failing named case. The API smoke checks fresh/repeated migrations, protected real-router access and clean fixture reset. The browser smoke submits the built React registration form to the real migrated backend.
+
+
+## Continuous integration
+
+`.github/workflows/regression.yml` runs on every pull request and branch push, including the default branch. There are no path filters. This also permits testing a new workflow on an integration branch before changing the default branch. The three stable job/check names are:
+
+- `frontend checks`: locked Yarn installation, application TypeScript, e2e TypeScript, ESLint, and the dotenv-free CRA production build.
+- `API regression`: real disposable PostgreSQL API/fixture cases once, plus all remaining Go packages once.
+- `browser regression`: locked Yarn installation, explicit Chromium plus Linux system dependencies, and all discovered `frontend/e2e/*.spec.ts` against a newly built app/API/database once.
+
+An administrator can select these checks in the repository's branch rules after their first run. This change does not configure branch protection. A passing bootstrap workflow covers only cases committed at that SHA; it does not certify the complete story matrix before all scenario work and final verification are integrated.
+
+The Ubuntu 24.04 jobs pin the toolchain above and official action release commits. Playwright 1.58.2 is locked in Yarn. Each behavioral job explicitly pulls `postgres:18`, records its resolved digest, and sets `FORUM_TEST_POSTGRES_IMAGE=postgres:18`; the runtime uses `--pull=never`. The major tag receives supported PostgreSQL updates; the logged digest identifies the exact image used by a run. No PostgreSQL service, shared database, application secrets, dotenv files, or development compose setup is used. CI installs locked dependencies from checkout; the Go setup cache contains dependency/build data, never database fixtures or browser sessions. Steps propagate failure through `pipefail`, with no continue-on-error, test retries, expected failures, or watch mode.
+
+On failure, each job uploads a distinct `*-failure-<run>-<attempt>` artifact with seven-day retention. It contains only sanitized command logs (including install/build/launcher failures before Playwright starts), bounded application log attachments when available, and `cases.md` with Playwright's executed names/status/durations. The exporter is `python3 scripts/regression-diagnostics.py --output regression-diagnostics`; it reads only `.regression-logs/*.log`, application text log attachments in `frontend/test-results`, and named outcomes from `frontend/regression-report.json`. Run it once with a new output directory. Logs redact credential fields, JWTs, database connection strings and source frames; tests must continue to avoid logging credentials or response bodies.
+
+Raw Playwright HTML/JSON, traces, screenshots, network payloads, source attachments and storage state are **not uploaded**: they can contain synthetic passwords/session cookies. Raw traces remain available locally through the existing failure-only recording; inspect them with `yarn playwright show-trace <trace.zip>` or `yarn playwright show-report` from `frontend/`, and keep them private. CI-safe summaries deliberately omit those payloads, so reproducing a browser failure locally is necessary when its full trace is needed. Screenshots are optional debugging aids, never pass/fail baselines.
+
+For a local equivalent of the browser CI report, set `PLAYWRIGHT_JSON_OUTPUT_FILE=regression-report.json` and run `node scripts/regression.mjs browser --reporter=list,json,html` from the root (PowerShell: set the environment variable separately). Both suite commands always rebuild/start their owned runtime as needed; do not execute raw `playwright test` as a substitute. If the report is absent, `cases.md` explicitly directs you to installation/startup/build logs rather than claiming cases executed.
+
+After a coordinated branch publication, find the run for its exact commit using `gh run list --repo Unknownflow/cvwo-forum --commit <sha>`; use `gh run view <run-id> --repo Unknownflow/cvwo-forum --log-failed` and download its failure artifact. A missing Docker daemon/image/browser, build failure, or failed assertion is a red job. Fix the cause and run again explicitly; do not hide failures with skips or retries.
