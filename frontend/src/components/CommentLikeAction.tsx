@@ -42,9 +42,6 @@ const CommentLikeAction: React.FC<Props> = ({ commentID, postID, likesCount }) =
             setLikeStatus(0);
         } else {
             // Not liked or disliked, add like
-            if (likeStatus === -1) {
-                deleteCommentLikeMutation.mutate({ id: commentID, commentID, likeType: likeStatus });
-            }
             createCommentLikeMutation.mutate({ commentID, likeType: 1 });
             setLikeStatus(1);
         }
@@ -57,9 +54,6 @@ const CommentLikeAction: React.FC<Props> = ({ commentID, postID, likesCount }) =
             setLikeStatus(0);
         } else {
             // Not disliked or liked, add dislike
-            if (likeStatus === 1) {
-                deleteCommentLikeMutation.mutate({ id: commentID, commentID, likeType: likeStatus });
-            }
             createCommentLikeMutation.mutate({ commentID, likeType: -1 });
             setLikeStatus(-1);
         }
