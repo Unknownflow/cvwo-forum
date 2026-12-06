@@ -16,15 +16,29 @@ for (const kind of ["topic", "post", "comment"] as const) {
             if (kind === "comment")
                 await card(page, post.header).getByRole("link", { name: post.header, exact: true }).click();
         }
+        const scenario = {
+            topic: {
+                dialog: "New topic name",
+                labels: ["Title"],
+                listPath: "/topics/?key=title&order=asc",
+                expected: { title: "Retried Title", author: "alice" },
+            },
+            post: {
+                dialog: "Create new post",
+                labels: ["Header", "Body"],
+                listPath: `/topics/${topic.id}/posts?key=created_at&order=asc`,
+                expected: { header: "Retried Header", body: "Retried Body", topicID: topic.id, author: "alice" },
+            },
+            comment: {
+                dialog: "Create new comment",
+                labels: ["Body"],
+                listPath: `/posts/${post.id}/comments?key=created_at&order=asc`,
+                expected: { body: "Retried Body", postID: post.id, author: "alice" },
+            },
+        }[kind];
+        const { labels, listPath, expected } = scenario;
         const open = page.getByRole("button", { name: `Create ${kind}`, exact: true });
-        const dialog = page.getByRole("dialog", { name: kind === "topic" ? "New topic name" : `Create new ${kind}` });
-        const labels = kind === "topic" ? ["Title"] : kind === "post" ? ["Header", "Body"] : ["Body"];
-        const listPath =
-            kind === "topic"
-                ? "/topics/?key=title&order=asc"
-                : kind === "post"
-                ? `/topics/${topic.id}/posts?key=created_at&order=asc`
-                : `/posts/${post.id}/comments?key=created_at&order=asc`;
+        const dialog = page.getByRole("dialog", { name: scenario.dialog });
         const before = ((await api(page.request, "GET", listPath)) ?? []).length;
         const delayed = gate(),
             entered = gate();
@@ -74,12 +88,6 @@ for (const kind of ["topic", "post", "comment"] as const) {
         await expect(dialog).toBeHidden();
         const persisted = (await api(page.request, "GET", listPath)) ?? [];
         expect(persisted).toHaveLength(before + 1);
-        const expected =
-            kind === "topic"
-                ? { title: "Retried Title", author: "alice" }
-                : kind === "post"
-                ? { header: "Retried Header", body: "Retried Body", topicID: topic.id, author: "alice" }
-                : { body: "Retried Body", postID: post.id, author: "alice" };
         expect(persisted).toEqual(expect.arrayContaining([expect.objectContaining(expected)]));
         await open.click();
         for (const label of labels) await expect(dialog.getByLabel(label)).toHaveValue("");

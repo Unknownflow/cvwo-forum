@@ -31,10 +31,30 @@ for (const kind of ["topic", "post", "comment"] as const) {
             }
         };
         await show();
-        const original = kind === "topic" ? topic.title : kind === "post" ? post.header : comment.body;
-        const id = kind === "topic" ? topic.id : kind === "post" ? post.id : comment.id;
-        const endpoint = `/${kind}s/${id}`,
-            field = kind === "topic" ? "Title" : kind === "post" ? "Header" : "Body";
+        const { original, id, field, property, listPath } = {
+            topic: {
+                original: topic.title,
+                id: topic.id,
+                field: "Title",
+                property: "title",
+                listPath: "/topics/?key=title&order=asc",
+            },
+            post: {
+                original: post.header,
+                id: post.id,
+                field: "Header",
+                property: "header",
+                listPath: `/topics/${topic.id}/posts?key=created_at&order=asc`,
+            },
+            comment: {
+                original: comment.body,
+                id: comment.id,
+                field: "Body",
+                property: "body",
+                listPath: `/posts/${post.id}/comments?key=created_at&order=asc`,
+            },
+        }[kind];
+        const endpoint = `/${kind}s/${id}`;
         await card(page, original)
             .getByRole("button", { name: `Edit ${kind}`, exact: true })
             .click();
@@ -57,7 +77,6 @@ for (const kind of ["topic", "post", "comment"] as const) {
         await expect(page.getByText(new RegExp(`Failed to update ${kind}`, "i"))).toBeVisible();
         await expect(page.getByLabel(field)).toHaveValue(updated);
         await expect(page.getByRole("button", { name: "Confirm edit", exact: true })).toBeEnabled();
-        const property = kind === "topic" ? "title" : kind === "post" ? "header" : "body";
         expect(await api(page.request, "GET", endpoint)).toMatchObject({ [property]: original });
         await page.unrouteAll({ behavior: "wait" });
         await page.getByRole("button", { name: "Confirm edit", exact: true }).click();
@@ -95,12 +114,6 @@ for (const kind of ["topic", "post", "comment"] as const) {
         await confirmDelete(page, card(page, updated), kind);
         await expect(card(page, updated)).toHaveCount(0);
         expect((await page.request.get(`/api${endpoint}`)).ok()).toBe(false);
-        const listPath =
-            kind === "topic"
-                ? "/topics/?key=title&order=asc"
-                : kind === "post"
-                ? `/topics/${topic.id}/posts?key=created_at&order=asc`
-                : `/posts/${post.id}/comments?key=created_at&order=asc`;
         expect(((await api(page.request, "GET", listPath)) ?? []).filter((entry: any) => entry.id === id)).toHaveLength(
             0,
         );

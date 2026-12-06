@@ -73,13 +73,7 @@ func (h *CommentHandler) UpdateComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	current, readErr := h.Service.GetCommentByID(commentIDInt)
-	if readErr != nil {
-		RespondError(w, http.StatusNotFound, "Content not found")
-		return
-	}
-	claims, ok := auth.GetUserFromContext(r.Context())
-	if !ok || current.Author != claims.Username {
-		RespondError(w, http.StatusForbidden, "Only the author may change this content")
+	if !authorizeAuthorChange(w, r, current.Author, readErr) {
 		return
 	}
 	newComment.ID = commentIDInt
@@ -105,13 +99,7 @@ func (h *CommentHandler) DeleteComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	current, readErr := h.Service.GetCommentByID(commentIDInt)
-	if readErr != nil {
-		RespondError(w, http.StatusNotFound, "Content not found")
-		return
-	}
-	claims, ok := auth.GetUserFromContext(r.Context())
-	if !ok || current.Author != claims.Username {
-		RespondError(w, http.StatusForbidden, "Only the author may change this content")
+	if !authorizeAuthorChange(w, r, current.Author, readErr) {
 		return
 	}
 	err = h.Service.DeleteComment(commentIDInt)

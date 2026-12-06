@@ -117,6 +117,18 @@ jobs:
           mkdir -p .regression-logs
           set -o pipefail
           { npm install --global yarn@1.22.22 && yarn --version && yarn --cwd frontend install --frozen-lockfile --non-interactive && yarn --cwd frontend playwright install --with-deps chromium; } 2>&1 | tee .regression-logs/install.log
+      - name: Validate credential-safe trace diagnostics
+        env:
+          DIAGNOSTIC_VALIDATION_OUTPUT: ${{ github.workspace }}/regression-diagnostics-validation
+        run: node --test scripts/regression-diagnostics.test.cjs
+      - name: Upload validated safe diagnostic sample
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-safe-timeline-validation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: regression-diagnostics-validation/
+          if-no-files-found: error
+          retention-days: 7
+          include-hidden-files: false
       - name: Prepare disposable PostgreSQL image and Go modules
         run: |
           set -o pipefail

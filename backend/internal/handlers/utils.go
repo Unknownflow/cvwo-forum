@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/cvwo_assignment/backend/internal/auth"
 	"github.com/cvwo_assignment/backend/internal/database"
 )
 
@@ -41,4 +42,19 @@ func decodeJSON(r *http.Request, target any) error {
 		return errors.New("request must contain exactly one JSON value")
 	}
 	return nil
+}
+
+// authorizeAuthorChange applies the same lookup and ownership response policy to
+// every contribution. Resource-specific reads stay in their handlers.
+func authorizeAuthorChange(w http.ResponseWriter, r *http.Request, author string, readErr error) bool {
+	if readErr != nil {
+		RespondError(w, http.StatusNotFound, "Content not found")
+		return false
+	}
+	claims, ok := auth.GetUserFromContext(r.Context())
+	if !ok || author != claims.Username {
+		RespondError(w, http.StatusForbidden, "Only the author may change this content")
+		return false
+	}
+	return true
 }

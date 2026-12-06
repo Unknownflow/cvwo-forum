@@ -9,3 +9,5 @@
 /.regression-logs/
 /.regression-diagnostics/
 /regression-diagnostics/
+
+/regression-diagnostics-validation/
