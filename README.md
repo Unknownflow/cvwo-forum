@@ -1,216 +1,171 @@
 # NUS Forum
 
-This repository contains the code for a university web forum website made for the CVWO Winter Assignment 2025.
+A discussion platform for National University of Singapore students to exchange ideas, ask questions and participate in campus conversations. Built for the CVWO Winter Assignment 2025 with React, Go and PostgreSQL.
 
-## Deployment
+[Frontend deployment](https://nus-forum.vercel.app/) · [Backend deployment](https://nus-forum-server.onrender.com) · [Regression test guide](docs/regression-tests.md)
 
-- Frontend Server: <https://nus-forum.vercel.app/>
-- Backend API Server: <https://nus-forum-server.onrender.com>
-- PostgresSQL Database: hosted on Render
+## Features
 
-## 🚀 Core Features
+- **Discussions:** Create topics, publish posts and reply with comments. Authors can edit and delete their own content.
+- **Discovery:** Search topics and discussions, and sort results within the relevant topic or post.
+- **Voting:** Upvote or downvote posts and comments, and revisit liked content from the Likes page.
+- **Profiles:** Browse posts published by other users.
+- **Accounts:** Register, sign in and sign out, with cookie-based access and refresh tokens protecting forum routes.
 
-- Topics: allow creation of new topics to generate further discussions on the forum
-- Posts: allow creation of posts related to the topics and users to reply to posts
-- Search: search for favourite topics, posts and comments
-- Sort: sort topics, posts and comments by any order
-- Voting: like or dislike any posts or comments created by other users, and view liked posts and comments
-- Profile: view posts created by other users
+## Technology
 
-## 🛠️ Tech Stack
+| Layer    | Technologies                                                           |
+| -------- | ---------------------------------------------------------------------- |
+| Frontend | React 18, TypeScript, Material UI, React Router, TanStack Query, Axios |
+| Backend  | Go, chi, sqlx, JWT authentication                                      |
+| Database | PostgreSQL, versioned SQL migrations with golang-migrate               |
+| Testing  | Go HTTP/database regression tests, Playwright functional browser tests |
+| Tooling  | Yarn Classic, Docker Compose, GitHub Actions                           |
 
-**Frontend:**
-React, Typescript, Axios, TanStack Query, MUI
+## Run with Docker
 
-**Backend:**
-Golang, Go-chi
+Install and start Docker with Docker Compose. Go, Node.js, Yarn and PostgreSQL run inside containers, so you do not need to install them locally.
 
-**Database:**
-PostgresSQL
+1. Clone the repository:
 
-**Others:**
-Docker
+   ```sh
+   git clone https://github.com/Unknownflow/cvwo-forum.git
+   cd cvwo-forum
+   ```
+
+2. Copy [`.env.example`](.env.example) to `.env` in the repository root and [`frontend/.env.example`](frontend/.env.example) to `frontend/.env`. Update the database credentials and replace both JWT secret placeholders with separate, randomly generated values. For Docker, keep `DB_HOST=postgres`, `DB_PORT=5432`, `DB_DEFAULT_ROLE=user` and `IS_PRODUCTION=false`. Set `REACT_APP_API_BASE_URL=http://localhost:8000` in `frontend/.env`.
+
+3. Build the application images:
+
+   ```sh
+   docker compose build
+   ```
+
+4. Start the services:
+
+   ```sh
+   docker compose up -d
+   ```
+
+5. Open [http://localhost:3000](http://localhost:3000) and register an account once the frontend is ready. The backend applies database migrations on startup.
+
+### Manage the application
+
+| Service     | Address                                        |
+| ----------- | ---------------------------------------------- |
+| Frontend    | [http://localhost:3000](http://localhost:3000) |
+| Backend API | [http://localhost:8000](http://localhost:8000) |
+| PostgreSQL  | `localhost:5432`                               |
+| Adminer     | [http://localhost:8080](http://localhost:8080) |
+
+In Adminer, select PostgreSQL, use server `postgres`, and enter the database name and credentials from your root `.env`.
+
+```sh
+# Check services and follow startup logs
+docker compose ps
+docker compose logs -f
+
+# Stop and remove containers; keep database data
+docker compose down
+```
+
+Database data persists in the named `pgdata` volume. After changing application code or `frontend/.env`, run `docker compose build` and `docker compose up -d` again.
+
+## Development without Docker
+
+Use the CI toolchain: Go **1.25.5**, Node.js **22.17.0** and Yarn Classic **1.22.22** (`npm install --global yarn@1.22.22`), plus a local PostgreSQL server.
+
+1. Copy the root and frontend environment templates as described above. Set `DB_HOST=localhost` and update the database connection values in the root `.env` to match your local PostgreSQL installation. Create the configured database and ensure its user can apply migrations.
+2. Start Go from `backend/` so it can load `../.env` and run migrations:
+
+   ```sh
+   cd backend
+   go mod download
+   go run ./cmd/server/main.go
+   ```
+
+3. In a second terminal at the repository root, start React:
+
+   ```sh
+   cd frontend
+   yarn install --frozen-lockfile --non-interactive
+   yarn start
+   ```
+
+Use `REACT_APP_API_BASE_URL=http://localhost:8000` in `frontend/.env` and open [http://localhost:3000](http://localhost:3000), an origin allowed by the API's CORS configuration. Restart React after changing frontend environment variables. Keep local credentials in the untracked `.env` files.
+
+## Testing and quality checks
+
+The regression suites exercise the real API, production migrations and isolated PostgreSQL databases. Functional browser tests also run the built React application. They cover authentication, permissions, data integrity, discussion workflows, search, sorting, voting and recovery from failed requests. Appearance-only assertions are excluded.
+
+After installing frontend dependencies, prepare Docker and Chromium:
+
+```sh
+docker pull postgres:18
+yarn --cwd frontend playwright install chromium
+```
+
+On Linux, use `playwright install --with-deps chromium` when browser system dependencies are needed. Run both suites from the repository root:
+
+```sh
+node scripts/regression.mjs api
+node scripts/regression.mjs browser
+```
+
+Each suite provisions and cleans up its own test resources. Application `.env` files and development databases are not used. The current suite includes 151 named Go outcomes, including parent cases and infrastructure guards, and 23 functional browser cases.
+
+Run frontend checks separately:
+
+```sh
+yarn --cwd frontend typecheck
+yarn --cwd frontend typecheck:e2e
+yarn --cwd frontend lint
+yarn --cwd frontend build
+```
+
+The [regression workflow](.github/workflows/regression.yml) runs frontend checks, API regressions and browser regressions on every pull request and branch push. See the [test guide](docs/regression-tests.md) for CI-equivalent builds, isolation, failure diagnostics and adding tests, and the [coverage matrix](docs/regression-story-matrix.md) for the behaviors covered.
 
 ## Project structure
 
 ```text
 .
-├── frontend/
-│   ├── public/
-│   ├── src/
-│   │   ├── api/         # API routes
-│   │   ├── components/  # React components
-│   │   ├── context/     # React Context
-│   │   ├── hooks/       # Custom React hooks
-│   │   ├── pages/       # Page components
-│   │   ├── routes/      # React routing
-│   │   ├── styles/      # Global styles
-│   │   ├── types/       # React types
-│   │   └── utils/       # Utility functions
-│   ├── tsconfig.json
-│   ├── Dockerfile
-│   ├── package.json
-│   ├── .eslintrc.js
-│   ├── .prettierrc.js
-│   └── yarn.lock
-├── backend
-│   ├── cmd/
-│   │   └── server/      # API routes
+├── backend/
+│   ├── cmd/server/       # API entry point
 │   ├── internal/
-│   │   ├── api/         # Encapsulates types and utilities related to the API
-│   │   ├── auth/
-│   │   ├── database/    # Encapsulates the types and utilities related to the database
-│   │   ├── handlers/    # Handler functions to respond to requests
-│   │   ├── middlewares/ # Middleware functions to handle requests and responses
-│   │   ├── models/      # Definitions of objects used in the application
-│   │   ├── repository/  # Handle writing and retrieving from database
-│   │   ├── router/      # Encapsulates types and utilities related to the router
-│   │   ├── routes/      # Defines routes that are used in the application
-│   │   ├── service/     # Handle business logic
-│   │   └── token/       # Handle JWT tokens
-│   ├── migrations/
-│   └── Dockerfile
-├── docker-compose.yml
-├── LICENSE
-├── README.md
-└── tsconfig.json
+│   │   ├── handlers/    # HTTP request and response handling
+│   │   ├── middlewares/ # Authentication and CORS
+│   │   ├── repository/  # PostgreSQL queries and transactions
+│   │   ├── router/      # Router assembly
+│   │   ├── routes/      # Endpoint registration
+│   │   ├── service/     # Business logic
+│   │   └── testsupport/ # Isolated API/database test fixtures
+│   ├── migrations/     # Versioned database schema
+│   └── regression/     # API tests and test-only app host
+├── frontend/
+│   ├── e2e/            # Functional browser tests
+│   └── src/            # React pages, components, hooks and API clients
+├── scripts/            # Regression runners, builds and safe diagnostics
+├── docs/               # Test guide, coverage matrix and project conventions
+├── .github/workflows/  # Continuous integration
+└── docker-compose.yml  # Application, PostgreSQL and Adminer services
 ```
 
-## API Endpoints
+## API overview
 
-### Authentication endpoints
+Paths below are relative to the API base URL. Forum endpoints require authentication through HTTP-only access and refresh cookies. Token refresh is handled by authentication middleware when a protected request needs a new access token.
 
-- Login: POST /auth/login
-- Sign up: POST /auth/signup
-- Log out: POST /auth/logout
+| Resource                | Endpoints                                                                     |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| Authentication          | `POST /auth/signup`, `POST /auth/login`, `POST /auth/logout`                  |
+| Topics                  | `GET/POST /topics`, `GET/PUT/DELETE /topics/{id}`                             |
+| Posts                   | `POST /posts`, `GET/PUT/DELETE /posts/{id}`, `GET /topics/{id}/posts`         |
+| Comments                | `POST /comments`, `GET/PUT/DELETE /comments/{id}`, `GET /posts/{id}/comments` |
+| Profiles                | `GET /posts/user/{user}`                                                      |
+| Post votes and Likes    | `GET/POST /posts/likes`, `GET/DELETE /posts/likes/{id}`                       |
+| Comment votes and Likes | `GET/POST /comments/likes`, `GET/DELETE /comments/likes/{id}`                 |
 
-All API endpoints below are protected routes and JSON Web Tokens are required to access these endpoints.
+See the [route definitions](backend/internal/routes/routes.go) and [request and response models](backend/internal/models) for implementation details.
 
-### Topics
+## License
 
-- Create topic: POST /topics
-- Get all topics: GET /topics
-- Get topic: GET /topics/{id}
-- Update topic: PUT /topics/{id}
-- Delete topic: DELETE /topics/{id}
-
-### Posts
-
-- Create post: POST /posts
-- Get all topic posts: GET /topics/{id}/posts
-- Get post: GET /posts/{id}
-- Get all posts by user: GET /posts/user/{user}
-- Update post: PUT /posts/{id}
-- Delete post: DELETE /posts/{id}
-
-### Comments
-
-- Create comment: POST /comments
-- Get all post comments: GET /posts/{id}/comments
-- Get comment: GET /comments/{id}
-- Update comment: PUT /comments/{id}
-- Delete comment: DELETE /comments/{id}
-
-### Post likes
-
-- Create post like: POST /posts/likes
-- Get post like: GET /posts/likes/{id}
-- Delete post like: DELETE /posts/likes/{id}
-- Get posts liked by user: GET /posts/likes
-
-### Comment likes
-
-- Create comment like: POST /comments/likes
-- Get comment like: GET /comments/likes/{id}
-- Delete comment like: DELETE /comments/likes/{id}
-- Get comments liked by user: GET /comments/likes
-
-## ⚙️ Local development
-
-### Prerequisites
-
-- Go 1.25+
-- NodeJS 22+ and npm
-- Docker (recommended for deployment)
-
-### 🐳 Installation using Docker (Recommended)
-
-1. Clone the repository to your local machine
-
-```sh
-git clone https://github.com/Unknownflow/cvwo_assignment.git
-```
-
-1. Open your terminal and navigate to the directory containing your cloned project
-
-2. Copy the [environment example files](#setting-up-of-environment-variables) to their respective `.env` files and update the values for your setup.
-
-3. Run the following docker command to build the docker containers with all of its images.
-
-```sh
-docker compose build
-```
-
-1. Run the following docker command to start up the docker container.
-
-```sh
-docker compose up -d
-```
-
-1. Open [http://localhost:3000](http://localhost:3000) to view the frontend in the browser.
-
-### Installation without using Docker
-
-1. Clone the repository to your local machine.
-
-```sh
-git clone https://github.com/Unknownflow/cvwo_assignment.git
-```
-
-1. Set up your local PostgresSQL Database
-
-2. Copy the [environment example files](#setting-up-of-environment-variables) to their respective `.env` files and update the values for your setup. Set `DB_HOST=localhost` in the root `.env` file.
-
-3. Navigate to the directory containing the backend code.
-
-```sh
-cd backend
-```
-
-1. Download and install Go by following the instructions [here](https://go.dev/doc/install).
-
-2. Run the go server by entering this command:
-
-```sh
-go run ./cmd/server/main.go
-```
-
-1. Open your terminal and navigate to the directory containing the frontend code.
-
-```sh
-cd ../frontend
-```
-
-1. Install dependencies for the project by entering this command:
-
-```sh
-yarn install
-```
-
-1. Run the app in development mode by entering this command:
-
-```sh
-yarn start
-```
-
-1. Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
-
-## Setting up of environment variables
-
-### Root directory
-
-Copy [`.env.example`](.env.example) to `.env` in the repository root and update the values for your setup.
-
-### Frontend directory
-
-Copy [`frontend/.env.example`](frontend/.env.example) to `frontend/.env` and update the API base URL for your setup.
+Distributed under the [MIT License](LICENSE).
