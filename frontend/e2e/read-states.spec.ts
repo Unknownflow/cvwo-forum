@@ -60,12 +60,16 @@ for (const kind of ["topic", "post"] as const) {
             await card(page, post.header).getByRole("link", { name: post.header, exact: true }).click();
             await expect(page.getByRole("status").filter({ hasText: "No comments yet." })).toBeVisible();
         }
+        const discussionURL = page.url();
         // Visit while present, then return through browser history after deletion.
         // A list refetch may correctly remove the deleted card before a click.
         await nav(page, "Topics").click();
+        // Wait for the discussion to unmount before going back so its reads refetch.
+        await expect(page.getByRole("heading", { name: "Topics", exact: true })).toBeVisible();
         await api(page.request, "DELETE", kind === "topic" ? `/topics/${topic.id}` : `/posts/${post.id}`);
         expect((await page.request.get(kind === "topic" ? `/api/topics/${topic.id}` : `/api/posts/${post.id}`)).ok()).toBe(false);
         await page.goBack();
+        await expect(page).toHaveURL(discussionURL);
         await expect(
             page
                 .getByRole("alert")

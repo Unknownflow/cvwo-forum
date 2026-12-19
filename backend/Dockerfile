@@ -1,5 +1,5 @@
 # pull the base image
-FROM golang:1.25.5
+FROM golang:1.25.11
 
 # Set destination for COPY
 WORKDIR /app

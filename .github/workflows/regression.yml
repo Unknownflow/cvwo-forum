@@ -65,7 +65,7 @@ jobs:
           node-version: 22.17.0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.25.5
+          go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - name: Prepare disposable PostgreSQL image and Go modules
         run: |
@@ -110,7 +110,7 @@ jobs:
           node-version: 22.17.0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.25.5
+          go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - name: Install locked dependencies and Chromium
         run: |
